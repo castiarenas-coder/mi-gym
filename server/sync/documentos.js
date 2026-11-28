@@ -470,8 +470,11 @@ function aplicarComun(db, d) {
     // Un hijo que no es posterior al borrado de su persona (haya revivido o no) está muerto.
     const hijoMuerto = d.tipo !== 'persona' && d.datos?.persona
       && fechaMuerte(db, d.datos.persona) >= d.actualizado;
+    // Un hijo muerto con identidad propia (rutina, sesión, carrera) se borra y deja lápida con su misma marca, igual en todos
+    // los equipos: así lo que depende de él (las sesiones de una rutina) no queda esperando un documento que nunca va a llegar.
+    if (hijoMuerto && (local || !(borradoLocal && borradoLocal >= d.actualizado))) res = documentoMuerto(db, d);
     // Con la misma fecha gana el borrado.
-    if (hijoMuerto || (local && (local.actualizado > d.actualizado || (local.actualizado === d.actualizado && mismoContenido(db, d)))) || (borradoLocal && borradoLocal >= d.actualizado) || (murio && murio >= d.actualizado)) res = 'ignorado';
+    else if (hijoMuerto || (local && (local.actualizado > d.actualizado || (local.actualizado === d.actualizado && mismoContenido(db, d)))) || (borradoLocal && borradoLocal >= d.actualizado) || (murio && murio >= d.actualizado)) res = 'ignorado';
     else {
       res = m.escribir(db, d, local);
       if (d.tipo === 'persona' && res === 'aplicado') {

@@ -384,8 +384,10 @@ test('un borrado remoto de una persona que nunca estuvo acá la anota como muert
   const rutina = docs.find(d => d.tipo === 'rutina');
   const T = '2026-06-01T00:00:00.000Z';
   assert.equal(aplicarDocumento(b, { tipo: 'persona', clave: persona.clave, actualizado: T, borrado: true, datos: null }), 'ignorado');
-  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: '2026-05-01T00:00:00.000Z' }), 'ignorado');
-  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: T }), 'ignorado');
+  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: '2026-05-01T00:00:00.000Z' }), 'aplicado');
+  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: T }), 'aplicado');
+  // Muerta por el borrado: queda lápida con su marca (lo que dependa de ella no espera).
+  assert.deepEqual(filas(b, "SELECT fecha FROM sync_borrados WHERE tipo = 'rutina'"), [{ fecha: T }]);
   // La persona viva más nueva la revive y limpia el registro; una más vieja o igual al borrado no.
   assert.equal(aplicarDocumento(b, { ...persona, actualizado: T }), 'ignorado');
   assert.equal(aplicarDocumento(b, { ...persona, actualizado: '2026-06-02T00:00:00.000Z' }), 'degradado');
@@ -603,15 +605,16 @@ test('un borrado remoto de persona con una carrera local más nueva revive la pe
   assert.equal(filas(d, "SELECT 1 FROM sync_borrados WHERE tipo = 'carrera'").length, 0);
 });
 
-test('una carrera no posterior al borrado de su persona se ignora; una posterior la recupera', () => {
+test('una carrera no posterior al borrado de su persona muere (con lápida de su marca); una posterior la recupera', () => {
   const a = conDatos();
   const b = base();
   const persona = cambiosLocales(a, null).find(d => d.tipo === 'persona' && d.datos.nombre === 'Ana');
   const carrera = docCarrera(a);
   const T = '2026-06-01T00:00:00.000Z';
   aplicarDocumento(b, { tipo: 'persona', clave: persona.clave, actualizado: T, borrado: true, datos: null });
-  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: '2026-05-01T00:00:00.000Z' }), 'ignorado');
-  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: T }), 'ignorado');
+  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: '2026-05-01T00:00:00.000Z' }), 'aplicado');
+  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: T }), 'aplicado');
+  assert.deepEqual(filas(b, "SELECT fecha FROM sync_borrados WHERE tipo = 'carrera'"), [{ fecha: T }]);
   assert.equal(filas(b, 'SELECT 1 FROM carreras').length, 0);
   assert.equal(aplicarDocumento(b, { ...carrera, actualizado: '2026-07-01T00:00:00.000Z' }), 'aplicado');
   assert.deepEqual(filas(b, 'SELECT nombre FROM personas WHERE uid = ?', persona.clave), [{ nombre: 'Persona recuperada' }]);
@@ -647,4 +650,34 @@ test('un objetivo guardado como texto que no es un objeto llega con el mismo val
     assert.deepEqual(docCarrera(b), docCarrera(a), objetivo);
     assert.deepEqual(docCarrera(c), docCarrera(a), objetivo);
   }
+});
+
+test('una rutina muerta por el borrado de su persona deja lápida: la sesión de otra persona que la usa no queda esperando', () => {
+  const uidMuerta = 'ffffffff-0000-4000-8000-000000000000';
+  const uidRutina = 'aaaaaaaa-0000-4000-8000-000000000000';
+  const T = '2026-06-01T12:00:00.077Z';
+  const rutina = { tipo: 'rutina', clave: uidRutina, actualizado: '2026-06-01T12:00:00.067Z', borrado: false,
+    datos: { persona: uidMuerta, nombre: 'R', descripcion: '', dias_semana: '[]', dias: [] } };
+  const estados = [];
+  // Dos equipos: uno se entera del borrado antes de ver la rutina; el otro tenía la rutina y después se entera.
+  for (const tieneLaRutina of [false, true]) {
+    const db = base();
+    const viva = db.prepare('SELECT uid FROM personas').get().uid;
+    if (tieneLaRutina) {
+      db.prepare("INSERT INTO personas (uid, nombre, creada, actualizado) VALUES (?, 'M', 'x', '2026-06-01T12:00:00.000Z')").run(uidMuerta);
+      assert.equal(aplicarDocumento(db, rutina), 'aplicado');
+    }
+    aplicarDocumento(db, { tipo: 'persona', clave: uidMuerta, actualizado: T, borrado: true, datos: null });
+    // La versión de la nube de la rutina llega igual (es la más nueva que hay): está muerta.
+    aplicarDocumento(db, rutina);
+    assert.equal(filas(db, 'SELECT 1 FROM rutinas WHERE uid = ?', uidRutina).length, 0);
+    const sesion = { tipo: 'sesion', clave: 'bbbbbbbb-0000-4000-8000-000000000000', actualizado: '2026-06-01T12:00:00.081Z', borrado: false,
+      datos: { persona: viva, rutina: uidRutina, dia_posicion: null, fecha: '2026-07-01T10:00:00.000Z', estado: 'finalizada', ejercicios: [], series: [] } };
+    assert.equal(aplicarDocumento(db, sesion), 'degradado');
+    assert.equal(db.prepare('SELECT rutina_id FROM sesiones WHERE uid = ?').get(sesion.clave).rutina_id, null);
+    estados.push(filas(db, "SELECT tipo, clave, fecha FROM sync_borrados WHERE tipo = 'rutina'"));
+  }
+  // La lápida es la misma en todos los equipos: la marca del documento muerto.
+  assert.deepEqual(estados[0], [{ tipo: 'rutina', clave: uidRutina, fecha: rutina.actualizado }]);
+  assert.deepEqual(estados[1], estados[0]);
 });
