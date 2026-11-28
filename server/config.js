@@ -31,6 +31,7 @@ export function resolverConfig(env = process.env, raiz = raizPorDefecto) {
     imgDir: abs(env.MI_GYM_IMG) ?? path.join(raiz, 'data', 'img'),
     mediaDir: abs(env.MI_GYM_MEDIA) ?? enDatos('media', path.join(raiz, 'data', 'media')),
     backupsDir: abs(env.MI_GYM_BACKUPS) ?? enDatos('backups', path.join(raiz, 'backups')),
+    carrerasDir: enDatos('carreras', path.join(raiz, 'data', 'carreras')),
     logFile: enDatos('server.log', path.join(raiz, 'data', 'server.log')),
     catalogoDir: abs(env.MI_GYM_CATALOGO),
     clientDir: path.join(raiz, 'client', 'dist'),
