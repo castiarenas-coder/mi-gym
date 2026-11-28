@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { servidorDePrueba } from './helpers.js';
+import { openDb } from '../server/db.js';
+import { exportarDatos, importarDatos } from '../server/respaldo.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-resp-'));
 const backupsDir = path.join(dir, 'backups');
@@ -19,7 +21,7 @@ before(async () => {
 });
 after(() => { s.cerrar(); fs.rmSync(dir, { recursive: true, force: true }); });
 
-const tablas = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'medidas', 'perfil', 'favoritos', 'ajustes'];
+const tablas = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'medidas', 'perfil', 'favoritos', 'ajustes'];
 const foto = () => ({
   ...Object.fromEntries(tablas.map(t => [t, s.db.prepare(`SELECT * FROM ${t}`).all().map(f => ({ ...f }))])),
   ej: s.db.prepare('SELECT id, media_propia FROM ejercicios WHERE media_propia IS NOT NULL ORDER BY id').all().map(f => ({ ...f })),
@@ -64,7 +66,7 @@ test('exportar devuelve todo como descarga JSON con versión y fecha', async () 
   const r = await pedir('/api/respaldo/exportar');
   assert.equal(r.status, 200);
   const datos = r.json;
-  assert.equal(datos.schema_version, 6);
+  assert.equal(datos.schema_version, 7);
   assert.equal(datos.fecha, '2026-11-25T10:00:00.000Z');
   for (const t of tablas) assert.ok(Array.isArray(datos[t]), t);
   assert.equal(datos.rutinas.length, 1 + 2, 'la rutina propia más las 2 de ejemplo de la persona nueva');
@@ -172,4 +174,24 @@ test('restaurar rechaza un archivo de la carpeta que no es una base válida', as
   fs.writeFileSync(path.join(backupsDir, 'roto.db'), 'basura');
   const r = await pedir('/api/respaldo/restaurar', { method: 'POST', body: { archivo: 'roto.db' } });
   assert.equal(r.status, 400);
+});
+
+test('exportar e importar conserva carreras y sus puntos', (t) => {
+  s.db.prepare(`INSERT INTO carreras (uid, persona_id, inicio, fin, duracion_s, distancia_m, actualizado)
+    VALUES ('c-resp', 1, '2026-11-20T10:00:00.000Z', '2026-11-20T10:30:00.000Z', 1800, 5000, '2026-11-20T10:31:00.000Z')`).run();
+  const id = s.db.prepare("SELECT id FROM carreras WHERE uid = 'c-resp'").get().id;
+  for (let i = 0; i < 3; i++) s.db.prepare('INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon, precision, pausa) VALUES (?, ?, ?, ?, ?, 5, 0)').run(id, i, i * 2000, -34.6 + i * 0.001, -58.4);
+  const archivo = exportarDatos(s.db);
+  assert.equal(archivo.carreras.length, 1);
+  assert.equal(archivo.carrera_puntos.length, 3);
+  // Base aparte (sin catálogo de ejercicios): se importan solo la persona, la carrera y sus puntos.
+  const minimo = { ...archivo, personas: archivo.personas.slice(0, 1) };
+  for (const t of ['rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'medidas', 'perfil', 'favoritos', 'ejercicios']) minimo[t] = [];
+  const otra = openDb(path.join(dir, 'otra.db'));
+  t.after(() => otra.close());
+  importarDatos(otra, minimo);
+  const filas = (db, t) => db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all().map(f => ({ ...f }));
+  assert.deepEqual(filas(otra, 'carreras'), filas(s.db, 'carreras'));
+  assert.deepEqual(filas(otra, 'carrera_puntos'), filas(s.db, 'carrera_puntos'));
+  assert.equal(otra.prepare("SELECT actualizado a FROM carreras WHERE uid = 'c-resp'").get().a, '2026-11-20T10:31:00.000Z');
 });
