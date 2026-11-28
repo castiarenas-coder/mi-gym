@@ -1,0 +1,1985 @@
+[
+ {
+  "id": "empezar",
+  "nombre": "Empezar a correr",
+  "descripcion": "8 semanas, 3 días por semana. Alternás trote y caminata, con más trote cada semana, hasta correr 30 minutos seguidos. Ideal si arrancás de cero.",
+  "semanas": [
+   {
+    "dias": [
+     {
+      "titulo": "8 × (1' correr / 1'30\" caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "8 × (1' correr / 1'30\" caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "8 × (1' correr / 1'30\" caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "correr",
+        "s": 60
+       },
+       {
+        "tipo": "caminar",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "6 × (1'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "6 × (1'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "6 × (1'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 90
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "5 × (2'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "5 × (2'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "5 × (2'30\" correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 150
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "4 × (4' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "4 × (4' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "4 × (4' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 240
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "3 × (6' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "3 × (6' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "3 × (6' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 360
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "2 × (10' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "2 × (10' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "2 × (10' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 600
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "2 × (12' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 720
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 720
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "2 × (15' correr / 2' caminar)",
+      "intervalos": [
+       {
+        "tipo": "caminar",
+        "s": 300
+       },
+       {
+        "tipo": "correr",
+        "s": 900
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "correr",
+        "s": 900
+       },
+       {
+        "tipo": "caminar",
+        "s": 120
+       },
+       {
+        "tipo": "caminar",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Carrera continua de 20 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1200
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Carrera continua de 20 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1200
+      }
+     },
+     {
+      "titulo": "Carrera continua de 25 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1500
+      }
+     },
+     {
+      "titulo": "Carrera continua de 30 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1800
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "5k",
+  "nombre": "Primeros 5 km",
+  "descripcion": "6 semanas, 3 días por semana. Para quien ya corre 20 a 30 minutos seguidos: sumás tiempo e intervalos hasta completar 5 km.",
+  "semanas": [
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 20 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1200
+      }
+     },
+     {
+      "titulo": "6 × (2' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Trote suave de 25 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1500
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 22 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1320
+      }
+     },
+     {
+      "titulo": "6 × (3' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Trote suave de 28 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1680
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 25 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1500
+      }
+     },
+     {
+      "titulo": "5 × (4' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Trote suave de 30 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1800
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 25 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1500
+      }
+     },
+     {
+      "titulo": "4 × (5' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Trote suave de 33 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1980
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 28 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1680
+      }
+     },
+     {
+      "titulo": "3 × (7' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 420
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 420
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 420
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Trote suave de 35 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2100
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 25 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1500
+      }
+     },
+     {
+      "titulo": "3 × (5' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 5 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 5000
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "10k",
+  "nombre": "10 km",
+  "descripcion": "8 semanas, 3 días por semana. Para quien ya corre 5 km: más tiempo, intervalos más largos y distancias de 6 a 10 km.",
+  "semanas": [
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 30 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1800
+      }
+     },
+     {
+      "titulo": "5 × (3' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 6 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 6000
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 30 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1800
+      }
+     },
+     {
+      "titulo": "6 × (3' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 6,5 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 6500
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 35 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2100
+      }
+     },
+     {
+      "titulo": "5 × (4' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 240
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 7 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 7000
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 35 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2100
+      }
+     },
+     {
+      "titulo": "4 × (6' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 7,5 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 7500
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 40 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2400
+      }
+     },
+     {
+      "titulo": "5 × (5' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 300
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 8 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 8000
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 40 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2400
+      }
+     },
+     {
+      "titulo": "3 × (8' rápido / 3' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 480
+       },
+       {
+        "tipo": "suave",
+        "s": 180
+       },
+       {
+        "tipo": "rapido",
+        "s": 480
+       },
+       {
+        "tipo": "suave",
+        "s": 180
+       },
+       {
+        "tipo": "rapido",
+        "s": 480
+       },
+       {
+        "tipo": "suave",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 9 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 9000
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 45 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 2700
+      }
+     },
+     {
+      "titulo": "4 × (6' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 360
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 9,5 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 9500
+      }
+     }
+    ]
+   },
+   {
+    "dias": [
+     {
+      "titulo": "Trote suave de 30 min",
+      "objetivo": {
+       "tipo": "tiempo",
+       "valor": 1800
+      }
+     },
+     {
+      "titulo": "4 × (3' rápido / 2' suave)",
+      "intervalos": [
+       {
+        "tipo": "suave",
+        "s": 300
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "rapido",
+        "s": 180
+       },
+       {
+        "tipo": "suave",
+        "s": 120
+       },
+       {
+        "tipo": "suave",
+        "s": 300
+       }
+      ]
+     },
+     {
+      "titulo": "Distancia: 10 km",
+      "objetivo": {
+       "tipo": "distancia",
+       "valor": 10000
+      }
+     }
+    ]
+   }
+  ]
+ }
+]
