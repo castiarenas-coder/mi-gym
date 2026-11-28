@@ -156,6 +156,7 @@ test('un archivo sin cabecera queda como inválido y no frena a los demás', () 
   fs.writeFileSync(path.join(dir, `carrera-${ID2}.jsonl`), carreraValida(ID2, db));
   const r = importarPendientes(db, dir);
   assert.deepEqual(r.map(x => x.estado).sort(), ['importada', 'invalida']);
+  assert.equal(r.find(x => x.estado === 'invalida').uid, ID1, 'el uid de una inválida sale del nombre del archivo');
   assert.equal(fs.existsSync(path.join(dir, `invalida-carrera-${ID1}.jsonl`)), true);
   assert.equal(importarPendientes(db, dir).length, 0, 'el inválido apartado no se vuelve a procesar');
 });
@@ -172,4 +173,31 @@ test('importarPendientes con carpeta inexistente devuelve []; un error en un arc
   assert.equal(r.length, 1);
   assert.equal(r[0].estado, 'importada');
   assert.equal(fs.existsSync(path.join(dir, `carrera-${ID1}.jsonl`)), true);
+});
+
+test('el id sale del nombre del archivo: un id raro en la cabecera no escapa de la carpeta', () => {
+  const db = openDb(':memory:');
+  const dir = carpeta();
+  const malo = '../../escapado';
+  const ruta = path.join(dir, `carrera-${ID1}.jsonl`);
+  fs.writeFileSync(ruta, texto(cabecera(malo, primeraPersona(db)), puntos(1), linea({ tipo: 'fin', t: T0 + 5000 })));
+  const r = importarArchivo(db, ruta);
+  assert.equal(r.estado, 'descartada');
+  assert.equal(r.uid, ID1);
+  assert.equal(fs.existsSync(path.join(dir, `descartada-${ID1}.jsonl`)), true);
+  const ruta2 = path.join(dir, `carrera-${ID2}.jsonl`);
+  fs.writeFileSync(ruta2, texto(cabecera(malo, primeraPersona(db)), puntos(20), linea({ tipo: 'fin', t: T0 + 60000 })));
+  assert.equal(importarArchivo(db, ruta2).uid, ID2);
+  assert.ok(db.prepare('SELECT 1 FROM carreras WHERE uid = ?').get(ID2));
+});
+
+test('un nombre que no es de carrera con id válido se rechaza sin tocar el archivo', () => {
+  const db = openDb(':memory:');
+  const dir = carpeta();
+  for (const nombre of ['carrera-..%2f..%2fx.jsonl', 'carrera-' + 'a'.repeat(36) + '.jsonl', 'otra.jsonl']) {
+    const ruta = path.join(dir, nombre);
+    fs.writeFileSync(ruta, carreraValida(ID1, db));
+    assert.throws(() => importarArchivo(db, ruta));
+    assert.equal(fs.existsSync(ruta), true);
+  }
 });

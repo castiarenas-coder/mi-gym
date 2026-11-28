@@ -8,6 +8,7 @@ import { ejerciciosRouter } from './routes/ejercicios.js';
 import { rutinasRouter } from './routes/rutinas.js';
 import { sesionesRouter } from './routes/sesiones.js';
 import { progresoRouter } from './routes/progreso.js';
+import { carrerasRouter } from './routes/carreras.js';
 import { respaldoRouter, listarArchivos } from './respaldo.js';
 import { versionActual } from './db.js';
 import { conPersona, personasRouter } from './personas.js';
@@ -26,7 +27,7 @@ export function direccionesLan(port) {
     .map(i => `http://${i.address}:${port}`);
 }
 
-export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers }) {
+export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, carrerasDir = null, alImportarCarreras = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers }) {
   const comprobarActualizacion = actualizacion ?? crearComprobador({ version });
   const app = express();
   app.disable('x-powered-by');
@@ -63,10 +64,11 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   if (cuenta) app.use('/api/cuenta', cuenta.router);
   else app.get('/api/cuenta', (_req, res) => res.json({ habilitada: false, google: false, sesion: null, vinculado: false, ultimaSincronizacion: null, error: null }));
   const sesiones = sesionesRouter(db, { ahora, alFinalizar: () => cuenta?.programador.avisar() });
+  const alImportar = () => { try { cuenta?.programador.avisar(); alImportarCarreras?.(); } catch (err) { console.error('[carreras]', err.message); } };
   const progreso = progresoRouter(db, { ahora });
   app.use('/api/personas', personasRouter(db));
   // Todo lo demás es de la persona activa (encabezado X-Persona).
-  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso'], conPersona(db));
+  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso', '/api/carreras'], conPersona(db));
   app.use('/api/ejercicios', sesiones.porEjercicio);
   app.use('/api/ejercicios', ejerciciosRouter(db, { mediaDir }));
   app.use('/api/rutinas', rutinasRouter(db));
@@ -74,6 +76,7 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   app.use('/api/medidas', progreso.medidas);
   app.use('/api/perfil', progreso.perfil);
   app.use('/api/progreso', progreso.router);
+  app.use('/api/carreras', carrerasRouter(db, { carrerasDir, ahora, alImportar }));
   if (backupsDir) app.use('/api/respaldo', respaldoRouter(db, { backupsDir, ahora }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe' }));
 

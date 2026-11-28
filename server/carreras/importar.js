@@ -6,7 +6,7 @@ import { resolverAlias } from '../sync/documentos.js';
 import { filtrar, parciales, mejorTramo, reducir } from './recorrido.js';
 
 export const MIN_DURACION_S = 30;
-export const NOMBRE_ARCHIVO = /^(carrera|en-curso)-([0-9a-f-]{36})\.jsonl$/;
+export const NOMBRE_ARCHIVO = /^(carrera|en-curso)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/;
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -92,13 +92,16 @@ function apartar(ruta, nuevoNombre) {
 
 /** Importa un archivo. Idempotente por uid; el archivo se borra recien despues del commit. */
 export function importarArchivo(db, ruta) {
+  // El id sale del nombre (validado como UUID), nunca del contenido: asi ningun destino de rename puede escapar de la carpeta.
+  const m = NOMBRE_ARCHIVO.exec(path.basename(ruta));
+  if (!m) throw new Error(`nombre de archivo de carrera no valido: ${path.basename(ruta)}`);
+  const uid = m[2];
   const lectura = leerArchivo(fs.readFileSync(ruta, 'utf8'));
   if (!lectura) {
     apartar(ruta, `invalida-${path.basename(ruta)}`);
-    return { estado: 'invalida', uid: null, id: null };
+    return { estado: 'invalida', uid, id: null };
   }
   const { cabecera } = lectura;
-  const uid = cabecera.id;
   const existente = db.prepare('SELECT id FROM carreras WHERE uid = ?').get(uid);
   if (existente) {
     quitar(ruta);
