@@ -1,11 +1,13 @@
 package io.github.castiarenas.migym
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.view.Gravity
@@ -47,6 +49,24 @@ class MainActivity : ComponentActivity() {
         pendingChooser = null
         cb?.onReceiveValue(if (result.resultCode == Activity.RESULT_OK) WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data) else null)
     }
+
+    // Permisos de la carrera: se piden recién cuando la app web toca "Empezar" (puente RumboNativo), nunca al abrir.
+    private val permisosCarrera = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (::web.isInitialized && alive) web.evaluateJavascript(EVENTO_PERMISOS_JS, null)
+    }
+
+    fun pedirPermisosCarrera() {
+        val lista = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) lista += Manifest.permission.POST_NOTIFICATIONS
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_PERMISOS_PEDIDOS, true).apply()
+        try {
+            permisosCarrera.launch(lista.toTypedArray())
+        } catch (_: ActivityNotFoundException) {
+            web.evaluateJavascript(EVENTO_PERMISOS_JS, null)
+        }
+    }
+
+    fun permisosCarreraPedidos() = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERMISOS_PEDIDOS, false)
 
     @Volatile
     private var alive = true
@@ -107,6 +127,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             setDownloadListener { url, _, contentDisposition, mimeType, _ -> descargas.descargar(url, contentDisposition, mimeType) }
+            // Puente de la sección Correr (window.RumboNativo); tiene que estar antes del primer loadUrl.
+            addJavascriptInterface(PuenteCarrera(this@MainActivity), "RumboNativo")
             visibility = View.INVISIBLE
         }
         splash = TextView(this).apply {
@@ -255,6 +277,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val BG = Color.parseColor("#0B0D10")
+        const val PREFS = "rumbo"
+        const val PREF_PERMISOS_PEDIDOS = "permisos_carrera_pedidos"
+        const val EVENTO_PERMISOS_JS = "window.dispatchEvent(new CustomEvent('rumbo-nativo',{detail:'permisos'}))"
 
         // Si hay una ventana/diálogo abierto (aria-modal) le manda Escape, que la app ya entiende, y devuelve "handled".
         const val CLOSE_MODAL_JS = """(function(){
