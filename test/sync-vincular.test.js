@@ -762,3 +762,37 @@ function agregarPersonaConRutina(db, uid) {
   const rid = db.prepare('SELECT MAX(id) AS id FROM rutinas').get().id;
   db.exec(`INSERT INTO sesiones (rutina_id, fecha, estado, persona_id) VALUES (${rid}, '2026-02-01T10:00:00.000Z', 'finalizada', ${pid})`);
 }
+
+const agregarCarrera = (db, pid, inicio) => db.prepare(`INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, parciales, recorrido)
+  VALUES (?, ?, ?, 1200, 3000, '[]', '[{"lat":-34.6,"lon":-58.4,"t":0}]')`).run(pid, inicio, inicio);
+
+test('unificar personas mueve sus carreras a la conservada', async () => {
+  const [A, B, remoto] = [nuevaBase(), nuevaBase(), crearRemotoEnMemoria()];
+  const a = agregarPersona(A, 'Ana', 1, 'a');
+  agregarCarrera(A, a, '2026-03-01T07:00:00.000Z');
+  const b = agregarPersona(B, 'Ana', 1, 'b');
+  agregarCarrera(B, b, '2026-03-02T07:00:00.000Z');
+  B.exec('INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon) SELECT id, 0, 1, -34.6, -58.4 FROM carreras');
+  await converger([A, B], remoto);
+  assert.equal(n(A, 'SELECT COUNT(*) n FROM carreras'), 2);
+  const antes = q(A, 'SELECT uid, actualizado FROM carreras ORDER BY uid');
+  esperar();
+  for (const par of personasDuplicadas(A)) unificarPersonas(A, par.conservar, par.duplicada);
+  const ana = q(A, "SELECT id, uid FROM personas WHERE nombre = 'Ana'");
+  assert.equal(ana.length, 1);
+  assert.equal(n(A, 'SELECT COUNT(*) n FROM carreras WHERE persona_id = ?', ana[0].id), 2);
+  // Lo movido se re-estampa para subir bajo la conservada.
+  const movida = antes.find(c => !q(A, 'SELECT 1 FROM carreras WHERE uid = ? AND actualizado = ?', c.uid, c.actualizado).length);
+  assert.ok(movida, 'la carrera de la duplicada quedó con una marca nueva');
+  await converger([A, B], remoto);
+  for (const db of [A, B]) {
+    const [p] = q(db, "SELECT id, uid FROM personas WHERE nombre = 'Ana'");
+    assert.equal(n(db, "SELECT COUNT(*) n FROM personas WHERE nombre = 'Ana'"), 1);
+    assert.equal(n(db, 'SELECT COUNT(*) n FROM carreras WHERE persona_id = ?', p.id), 2);
+    assert.equal(n(db, "SELECT COUNT(*) n FROM sync_borrados WHERE tipo = 'carrera'"), 0);
+    assert.deepEqual(vivosLocales(db), vivos(remoto.documentos()));
+  }
+  // Los puntos completos siguen en el equipo que la registró.
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM carrera_puntos'), 1);
+  for (const db of [A, B]) assert.deepEqual(await sincronizar(db, remoto, {}), CERO);
+});

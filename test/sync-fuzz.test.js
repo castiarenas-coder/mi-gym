@@ -38,12 +38,13 @@ async function correr(semilla) {
   for (let i = 0; i < OPERACIONES; i++) {
     const db = pick(D);
     esperar(2); // un instante distinto por operación (los desempates por milisegundo no son lo que se prueba acá)
-    const op = Math.floor(rnd() * 14);
+    const op = Math.floor(rnd() * 17);
     try {
       const ps = q(db, 'SELECT id FROM personas');
       const p = pick(ps)?.id;
       const rs = q(db, 'SELECT id FROM rutinas');
       const ss = q(db, 'SELECT id FROM sesiones');
+      const cs = q(db, 'SELECT id FROM carreras');
       if (op === 0) db.prepare("INSERT INTO personas (nombre, color, creada) VALUES (?, '#fff', 'x')").run(`P${c++}`);
       else if (op === 1 && p) db.prepare("INSERT INTO rutinas (nombre, dias, descripcion, persona_id) VALUES (?, '[]', '', ?)").run(`R${c++}`, p);
       else if (op === 2 && p) db.prepare("INSERT INTO sesiones (rutina_id, fecha, estado, persona_id) VALUES (?, ?, 'finalizada', ?)").run(pick(rs)?.id ?? null, `2026-0${1 + (c++ % 9)}-01T10:00:00.000Z`, p);
@@ -58,6 +59,15 @@ async function correr(semilla) {
       else if (op === 11 && p) db.prepare('UPDATE personas SET color = ? WHERE id = ?').run(`#${c++ % 999}`, p);
       else if (op === 12 && p) db.prepare('INSERT OR REPLACE INTO perfil (persona_id, altura) VALUES (?, ?)').run(p, 150 + c++);
       else if (op === 13 && ss.length) db.prepare('UPDATE sesiones SET nota = ? WHERE id = ?').run(`n${c++}`, pick(ss).id);
+      else if (op === 14 && p) {
+        const k = c++;
+        const inicio = `2026-02-${String(1 + (k % 28)).padStart(2, '0')}T07:${String(k % 60).padStart(2, '0')}:00.000Z`;
+        const id = Number(db.prepare("INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, parciales, recorrido) VALUES (?, ?, ?, ?, ?, '[]', ?)")
+          .run(p, inicio, inicio, 600 + k, 1000 + 10 * k, JSON.stringify([{ lat: -34.6, lon: -58.4, t: 0 }, { lat: -34.61, lon: -58.4, t: k }])).lastInsertRowid);
+        db.prepare('INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon) VALUES (?, 0, ?, -34.6, -58.4)').run(id, k);
+      }
+      else if (op === 15 && cs.length) db.prepare('DELETE FROM carreras WHERE id = ?').run(pick(cs).id);
+      else if (op === 16 && cs.length) db.prepare('UPDATE carreras SET nota = ? WHERE id = ?').run(`c${c++}`, pick(cs).id);
     } catch (e) { if (!/UNIQUE|FOREIGN/.test(e.message)) throw e; }
     if (rnd() < 0.4) await sincronizar(pick(D), remoto, {});
   }

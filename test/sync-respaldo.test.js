@@ -80,3 +80,22 @@ test('restaurar conserva los borrados y las muertas que ya existían (de lo que 
   assert.deepEqual(q(A, 'SELECT * FROM sync_borrados'), antesBorrados);
   assert.deepEqual(q(A, 'SELECT * FROM sync_muertas'), antesMuertas);
 });
+
+test('restaurar un respaldo con una carrera no vuelve a poner la lápida vieja de esa carrera', () => {
+  const A = nuevaBase();
+  A.exec("INSERT INTO personas (nombre, color, creada) VALUES ('Ana', '#fff', 'x')");
+  const pid = A.prepare("SELECT id FROM personas WHERE nombre = 'Ana'").get().id;
+  A.prepare(`INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, parciales, recorrido)
+    VALUES (?, '2026-03-01T07:00:00.000Z', '2026-03-01T07:30:00.000Z', 1800, 5000, '[]', '[]')`).run(pid);
+  A.exec('INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon) SELECT id, 0, 1, -34.6, -58.4 FROM carreras');
+  const uid = A.prepare('SELECT uid FROM carreras').get().uid;
+  const respaldo = exportarDatos(A);
+  esperar();
+  A.exec('DELETE FROM carreras');
+  assert.equal(q(A, "SELECT 1 FROM sync_borrados WHERE tipo = 'carrera'").length, 1);
+  importarDatos(A, clon(respaldo));
+  assert.deepEqual(q(A, 'SELECT uid FROM carreras'), [{ uid }]);
+  assert.equal(q(A, 'SELECT 1 FROM carrera_puntos').length, 1);
+  assert.deepEqual(q(A, "SELECT * FROM sync_borrados WHERE tipo = 'carrera'"), []);
+  assert.equal(cambiosLocales(A, null).filter(d => d.borrado).length, 0);
+});

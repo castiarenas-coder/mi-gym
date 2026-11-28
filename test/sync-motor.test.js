@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openDb } from '../server/db.js';
+import { DatabaseSync } from 'node:sqlite';
+import { openDb, migrar, MIGRACIONES, versionActual } from '../server/db.js';
 import { cambiosLocales } from '../server/sync/documentos.js';
 import { sincronizar } from '../server/sync/motor.js';
 import { crearRemotoEnMemoria } from './helpers-remoto.js';
@@ -454,4 +455,26 @@ test('un equipo con una versión de fecha futura que edita después: la edición
   await converger([B, A], remoto, 3);
   assert.deepEqual(nombresRutinas(A), ['mi edición']);
   assert.deepEqual(nombresRutinas(B), ['mi edición']);
+});
+
+test('un equipo que salteó carreras siendo versión vieja las recibe al migrar a 7', async () => {
+  const [A, remoto] = [nuevaBase(), crearRemotoEnMemoria()];
+  const pid = agregarAna(A);
+  A.prepare(`INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, parciales, recorrido)
+    VALUES (?, '2026-03-01T07:00:00.000Z', '2026-03-01T07:30:00.000Z', 1800, 5000, '[]', '[]')`).run(pid);
+  await sincronizar(A, remoto, {});
+  assert.ok(remoto.documentos().some(d => d.tipo === 'carrera'));
+  // B es una 0.3.0 (base v6) que ya bajó todo e ignoró el tipo desconocido: su cursor quedó al final del remoto.
+  const B = new DatabaseSync(':memory:');
+  B.exec('PRAGMA foreign_keys = ON');
+  migrar(B, MIGRACIONES.filter(m => m.version <= 6));
+  assert.equal(versionActual(B), 6);
+  const { cursor } = await remoto.bajar(null);
+  B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
+  migrar(B);
+  assert.equal(versionActual(B), 7);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM carreras'), 1);
+  assert.equal(q(B, 'SELECT p.nombre FROM carreras c JOIN personas p ON p.id = c.persona_id')[0].nombre, 'Ana');
 });

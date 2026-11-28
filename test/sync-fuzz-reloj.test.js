@@ -54,12 +54,13 @@ async function correr(semilla, N, sinBorrados) {
     for (let i = 0; i < OPERACIONES; i++) {
       const db = pick(D);
       avanzar();
-      const op = Math.floor(rnd() * (sinBorrados ? 12 : 14));
+      const op = Math.floor(rnd() * (sinBorrados ? 14 : 17));
       try {
         const ps = q(db, 'SELECT id FROM personas');
         const p = pick(ps)?.id;
         const rs = q(db, 'SELECT id FROM rutinas');
         const ss = q(db, 'SELECT id FROM sesiones');
+        const cs = q(db, 'SELECT id FROM carreras');
         if (op === 0) db.prepare("INSERT INTO personas (nombre, color, creada) VALUES (?, '#fff', 'x')").run(pick(['Yo', 'Ana', 'yo ']));
         else if (op === 1 && p) { db.prepare("INSERT INTO rutinas (nombre, dias, descripcion, persona_id) VALUES (?, '[]', '', ?)").run(`R${c++}`, p); creadas.add(db.prepare('SELECT uid FROM rutinas ORDER BY id DESC LIMIT 1').get().uid); }
         else if (op === 2 && p) { db.prepare("INSERT INTO sesiones (rutina_id, fecha, estado, persona_id) VALUES (?, ?, 'finalizada', ?)").run(pick(rs)?.id ?? null, `2026-0${1 + (c++ % 9)}-01T10:00:00.000Z`, p); creadas.add(db.prepare('SELECT uid FROM sesiones ORDER BY id DESC LIMIT 1').get().uid); }
@@ -70,8 +71,18 @@ async function correr(semilla, N, sinBorrados) {
         else if (op === 7 && p) db.prepare('UPDATE personas SET color = ? WHERE id = ?').run(`#${c++ % 999}`, p);
         else if (op === 8 && p) db.prepare('INSERT OR REPLACE INTO perfil (persona_id, altura) VALUES (?, ?)').run(p, 150 + c++);
         else if (op >= 9 && op <= 11) { const d = personasDuplicadas(db); if (d.length) { const x = pick(d); unificarPersonas(db, x.conservar, x.duplicada); } }
-        else if (op === 12 && ss.length) db.prepare('DELETE FROM sesiones WHERE id = ?').run(pick(ss).id);
-        else if (op === 13 && ps.length > 1) db.prepare('DELETE FROM personas WHERE id = ?').run(pick(ps).id);
+        else if (op === 12 && p) {
+          const k = c++;
+          const inicio = `2026-02-${String(1 + (k % 28)).padStart(2, '0')}T07:${String(k % 60).padStart(2, '0')}:00.000Z`;
+          const id = Number(db.prepare("INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, parciales, recorrido) VALUES (?, ?, ?, ?, ?, '[]', ?)")
+            .run(p, inicio, inicio, 600 + k, 1000 + 10 * k, JSON.stringify([{ lat: -34.6, lon: -58.4, t: 0 }, { lat: -34.61, lon: -58.4, t: k }])).lastInsertRowid);
+          db.prepare('INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon) VALUES (?, 0, ?, -34.6, -58.4)').run(id, k);
+          creadas.add(db.prepare('SELECT uid FROM carreras WHERE id = ?').get(id).uid);
+        }
+        else if (op === 13 && cs.length) db.prepare('UPDATE carreras SET nota = ? WHERE id = ?').run(`c${c++}`, pick(cs).id);
+        else if (op === 14 && ss.length) db.prepare('DELETE FROM sesiones WHERE id = ?').run(pick(ss).id);
+        else if (op === 15 && ps.length > 1) db.prepare('DELETE FROM personas WHERE id = ?').run(pick(ps).id);
+        else if (op === 16 && cs.length) db.prepare('DELETE FROM carreras WHERE id = ?').run(pick(cs).id);
       } catch (e) { if (!/UNIQUE|FOREIGN/.test(e.message)) throw e; }
       rastro('op ' + op);
       if (rnd() < 0.4) await sync(pick(D));
@@ -91,7 +102,7 @@ async function correr(semilla, N, sinBorrados) {
     }
     if (sinBorrados) {
       for (const db of D) {
-        const hay = new Set([...q(db, 'SELECT uid FROM sesiones'), ...q(db, 'SELECT uid FROM rutinas')].map(x => x.uid));
+        const hay = new Set([...q(db, 'SELECT uid FROM sesiones'), ...q(db, 'SELECT uid FROM rutinas'), ...q(db, 'SELECT uid FROM carreras')].map(x => x.uid));
         for (const u of creadas) assert.ok(hay.has(u), `se perdió ${u} (${detalle})`);
       }
     }
