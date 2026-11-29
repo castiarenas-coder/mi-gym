@@ -21,6 +21,9 @@ import { ErrorCuenta, traducir } from '../sync/errores.js';
 import { esLoopback } from '../puerto.js';
 
 const MAX_VERIFICADOR_MS = 10 * 60 * 1000;
+// Versión del texto de consentimiento. La 2 nombra los recorridos de carrera (ubicación): quien aceptó antes debe
+// aceptar de nuevo. La marca vive en este equipo (sync_estado.consentimiento_version = "<id de cuenta>:<versión>"), no en la nube.
+const VERSION_CONSENTIMIENTO = 2;
 const MODOS = ['subir', 'bajar', 'juntar', 'reemplazar'];
 const entero = v => Number.isInteger(v);
 
@@ -59,12 +62,16 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
     return c;
   }
 
+  const marcaConsentimiento = c => { const id = idDe(c); return id ? `${id}:${VERSION_CONSENTIMIENTO}` : null; };
+  /** Aceptó en la nube y, en este equipo, el texto vigente. */
+  const consintio = c => Boolean(c?.consentimiento_en) && marcaConsentimiento(c) !== null && leer(db, 'consentimiento_version') === marcaConsentimiento(c);
+
   /** Sesión iniciada, plan Pro y, según se pida, consentimiento y vínculo ya hecho. Devuelve la cuenta. */
   async function exigirListo({ consentimiento = true, vinculo = true } = {}) {
     const c = await leerCuenta();
     if (!idDe(c)) throw new ErrorCuenta('sin_sesion');
     if (c.plan !== 'pro') throw new ErrorCuenta('plan_requerido');
-    if (consentimiento && !c.consentimiento_en) throw new ErrorCuenta('sin_consentimiento');
+    if (consentimiento && !consintio(c)) throw new ErrorCuenta('sin_consentimiento');
     if (vinculo && !vinculadaA(c)) throw new ErrorCuenta('sin_vinculo');
     return c;
   }
@@ -111,7 +118,7 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
     const base = { habilitada: true, google, sesion: null, vinculado: false, ultimaSincronizacion: leer(db, 'ultima_sync'), error: programador.estado().error };
     try {
       const c = await leerCuenta();
-      return res.json({ ...base, sesion: visible({ email: c.email, plan: c.plan, consentimiento: Boolean(c.consentimiento_en) }), vinculado: vinculadaA(c) });
+      return res.json({ ...base, sesion: visible({ email: c.email, plan: c.plan, consentimiento: consintio(c) }), vinculado: vinculadaA(c) });
     } catch (e) {
       if (e instanceof ErrorSupabase && e.codigo === 'sin_sesion') { ultimaCuenta = null; return res.json(base); }
       if (e instanceof ErrorSupabase && e.codigo === 'sesion_vencida') { ultimaCuenta = null; return res.json({ ...base, error: traducir(e).mensaje }); }
@@ -122,7 +129,7 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
           const conocido = ultimaCuenta !== null;
           return res.json({
             ...base, error: traducir(e).mensaje,
-            sesion: visible({ email: c.email, plan: conocido ? c.plan : null, consentimiento: conocido ? Boolean(c.consentimiento_en) : null }),
+            sesion: visible({ email: c.email, plan: conocido ? c.plan : null, consentimiento: conocido ? consintio(c) : null }),
             vinculado: vinculadaA(c),
           });
         }
@@ -173,8 +180,10 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
   });
 
   router.post('/consentimiento', ruta(async (_req, res) => {
-    await leerCuenta(); // sin sesión: 401
+    const c = await leerCuenta(); // sin sesión: 401
     await cliente.aceptarConsentimiento();
+    const marca = marcaConsentimiento(c);
+    if (marca) guardar(db, 'consentimiento_version', marca);
     programador.avisar();
     res.json({ ok: true });
   }));

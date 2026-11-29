@@ -34,9 +34,18 @@ function clienteFalso(info = null, remoto = crearRemotoEnMemoria()) {
 }
 const PRO = { id: 'u-1', email: 'Ana@Correo.com', plan: 'pro', consentimiento_en: '2026-11-27T00:00:00Z' };
 
-async function servidor(opts = {}) {
+async function servidor({ sinConsentimientoVigente = false, ...opts } = {}) {
   const backupsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cuenta-bk-'));
   const s = await servidorDePrueba({ supabase: SUPA, backupsDir, timers: sinTimers, ...opts });
+  // Las cuentas de prueba con consentimiento ya aceptaron el texto vigente (marca de versión), salvo que el caso pruebe lo contrario.
+  const base = opts.cliente?.cuenta;
+  if (base && !sinConsentimientoVigente) {
+    opts.cliente.cuenta = async () => {
+      const c = await base();
+      if (c.consentimiento_en && c.id) s.db.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('consentimiento_version', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor").run(`${c.id}:2`);
+      return c;
+    };
+  }
   abiertos.push(() => { s.cerrar(); fs.rmSync(backupsDir, { recursive: true, force: true }); });
   return s;
 }
@@ -134,6 +143,31 @@ test('consentimiento: se registra en la nube y requiere sesión', async () => {
   c.info = { ...PRO, consentimiento_en: null };
   assert.equal((await s.pedir('/api/cuenta/consentimiento', { method: 'POST', body: {} })).status, 200);
   assert.equal((await s.pedir('/api/cuenta')).json.sesion.consentimiento, true);
+});
+
+test('reconsentimiento: Pro con consentimiento viejo (sin marca de versión) lo debe aceptar de nuevo antes de sincronizar', async () => {
+  const c = clienteFalso(PRO);
+  const s = await servidor({ cliente: c, sinConsentimientoVigente: true });
+  assert.equal((await s.pedir('/api/cuenta')).json.sesion.consentimiento, false);
+  const sync = () => s.pedir('/api/cuenta/sincronizar', { method: 'POST', body: {} });
+  const r = await sync();
+  assert.deepEqual([r.status, r.json.codigo], [409, 'sin_consentimiento']);
+  assert.equal(c.remoto().docsSubidos, 0, 'nada se sube sin aceptar');
+  assert.equal((await s.pedir('/api/cuenta/vincular', { method: 'POST', body: { modo: 'subir' } })).status, 409);
+});
+
+test('reconsentimiento: aceptar guarda la marca de versión de esa cuenta y la sincronización sigue', async () => {
+  const c = clienteFalso(PRO);
+  const s = await servidor({ cliente: c, sinConsentimientoVigente: true });
+  assert.equal(estadoSync(s, 'consentimiento_version'), null);
+  assert.equal((await s.pedir('/api/cuenta/consentimiento', { method: 'POST', body: {} })).status, 200);
+  assert.equal(estadoSync(s, 'consentimiento_version'), 'u-1:2');
+  assert.equal((await s.pedir('/api/cuenta')).json.sesion.consentimiento, true);
+  await s.pedir('/api/cuenta/vincular', { method: 'POST', body: { modo: 'subir' } });
+  assert.equal((await s.pedir('/api/cuenta/sincronizar', { method: 'POST', body: {} })).status, 200);
+  // otra cuenta en el mismo equipo no hereda la aceptación
+  c.info = { ...PRO, id: 'u-9' };
+  assert.equal((await s.pedir('/api/cuenta')).json.sesion.consentimiento, false);
 });
 
 test('sincronizar: 401 sin sesión, 402 plan gratis, 409 sin consentimiento, 409 sin vincular, 200 con todo', async () => {
