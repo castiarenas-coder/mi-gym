@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Footprints } from 'lucide-react'
-import { useCarreras } from '../../api/carreras'
+import { useCarrerasPaginadas } from '../../api/carreras'
 import type { CarreraItem } from '../../api/tipos'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { EstadoVacio } from '../../components/ui/EstadoVacio'
@@ -25,8 +24,8 @@ export function FilaCarrera({ c }: { c: CarreraItem }) {
 }
 
 export function HistorialCarreras() {
-  const [limite, setLimite] = useState(PAGINA)
-  const lista = useCarreras(limite)
+  const lista = useCarrerasPaginadas(PAGINA)
+  const items = lista.data?.pages.flatMap(p => p.items) ?? []
 
   return (
     <div className="pagina">
@@ -34,14 +33,14 @@ export function HistorialCarreras() {
       <CabeceraPagina titulo="Historial de carreras" />
       {lista.isPending && <p className="aviso">Cargando carreras…</p>}
       {lista.isError && <p className="aviso aviso--error" role="alert">No pudimos cargar tus carreras.</p>}
-      {lista.isSuccess && lista.data.items.length === 0 && (
+      {lista.isSuccess && items.length === 0 && (
         <EstadoVacio icono={Footprints} titulo="Todavía no registraste carreras." texto="Cuando termines una con la app del celular, queda guardada acá." />
       )}
       <ul className="historial">
-        {lista.data?.items.map(c => <li key={c.id}><FilaCarrera c={c} /></li>)}
+        {items.map(c => <li key={c.id}><FilaCarrera c={c} /></li>)}
       </ul>
-      {lista.isSuccess && lista.data.total > lista.data.items.length && (
-        <button type="button" className="boton boton--secundario" disabled={lista.isFetching} onClick={() => setLimite(l => l + PAGINA)}>Ver más</button>
+      {lista.hasNextPage && (
+        <button type="button" className="boton boton--secundario" disabled={lista.isFetchingNextPage} onClick={() => void lista.fetchNextPage()}>Ver más</button>
       )}
     </div>
   )

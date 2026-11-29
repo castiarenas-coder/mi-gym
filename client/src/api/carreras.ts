@@ -1,9 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, enviar } from './cliente'
 import type { CarreraDetalle, ConfigCarrera, ListaCarreras, ModoCarrera, ObjetivoCarrera, PlanCarrera, ResumenCarreras } from './tipos'
 
 export function useCarreras(limit: number) {
   return useQuery({ queryKey: ['carreras', 'lista', limit], queryFn: () => api<ListaCarreras>(`/carreras?limit=${limit}`) })
+}
+
+/** Historial paginado con offset: cada página trae `tam` carreras y se acumulan. */
+export function useCarrerasPaginadas(tam: number) {
+  return useInfiniteQuery({
+    queryKey: ['carreras', 'lista', 'paginas', tam],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api<ListaCarreras>(`/carreras?limit=${tam}&offset=${pageParam}`),
+    getNextPageParam: (ultima, todas) => {
+      const cargadas = todas.reduce((n, p) => n + p.items.length, 0)
+      return ultima.items.length >= tam && cargadas < ultima.total ? cargadas : undefined
+    },
+  })
 }
 
 export function useCarrera(id: string | undefined) {
