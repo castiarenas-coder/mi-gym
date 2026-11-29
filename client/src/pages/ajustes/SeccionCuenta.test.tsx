@@ -159,6 +159,12 @@ describe('SeccionCuenta', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Tu sesión venció')
   })
 
+  it('el consentimiento nombra los recorridos de carrera y la ubicación', async () => {
+    montar({ sesion: { ...PRO, consentimiento: false } })
+    expect(await screen.findByText(/recorridos de carrera/)).toBeInTheDocument()
+    expect(screen.getByText(/incluyen tu ubicación/)).toBeInTheDocument()
+  })
+
   it('el consentimiento nombra responsable, finalidad y derechos', async () => {
     montar({ sesion: { ...PRO, consentimiento: false } })
     expect(await screen.findByText(/Responsable de los datos: Rumbo Fit/)).toBeInTheDocument()

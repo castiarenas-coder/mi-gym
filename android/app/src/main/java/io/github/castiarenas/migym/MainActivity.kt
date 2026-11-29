@@ -1,11 +1,13 @@
 package io.github.castiarenas.migym
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.view.Gravity
@@ -26,6 +28,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.system.exitProcess
@@ -39,6 +43,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var errorText: TextView
     private var lastBack = 0L
     private lateinit var descargas: Descargas
+    private lateinit var puente: PuenteCarrera
+
+    // true si `window.RumboNativo` se instala con un script de inicio de documento (solo en el origen de la app).
+    private var puenteAlInicio = false
 
     // Selector de archivos del WebView (Importar respaldo, subir GIF o video propio).
     private var pendingChooser: ValueCallback<Array<Uri>>? = null
@@ -47,6 +55,24 @@ class MainActivity : ComponentActivity() {
         pendingChooser = null
         cb?.onReceiveValue(if (result.resultCode == Activity.RESULT_OK) WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data) else null)
     }
+
+    // Permisos de la carrera: se piden recién cuando la app web toca "Empezar" (puente RumboNativo), nunca al abrir.
+    private val permisosCarrera = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (::web.isInitialized && alive) web.evaluateJavascript(EVENTO_PERMISOS_JS, null)
+    }
+
+    fun pedirPermisosCarrera() {
+        val lista = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 33) lista += Manifest.permission.POST_NOTIFICATIONS
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_PERMISOS_PEDIDOS, true).apply()
+        try {
+            permisosCarrera.launch(lista.toTypedArray())
+        } catch (_: ActivityNotFoundException) {
+            web.evaluateJavascript(EVENTO_PERMISOS_JS, null)
+        }
+    }
+
+    fun permisosCarreraPedidos() = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERMISOS_PEDIDOS, false)
 
     @Volatile
     private var alive = true
@@ -86,6 +112,16 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
 
+                override fun onPageFinished(view: WebView, url: String?) {
+                    // WebView viejo sin scripts de inicio de documento: se instala el puente en el frame principal
+                    // (evaluateJavascript corre solo ahí) y se avisa con el evento 'listo' para que la app lo vuelva a buscar.
+                    if (puenteAlInicio || url == null) return
+                    val u = Uri.parse(url)
+                    if (u.scheme == "http" && u.host == "127.0.0.1" && u.port == NodeRunner.port) {
+                        view.evaluateJavascript(puente.script() + EVENTO_LISTO_JS, null)
+                    }
+                }
+
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     // El servidor local se cayó después de cargar: pantalla de error con Reintentar.
                     if (request.isForMainFrame) showError("Rumbo Fit no responde (${error.description})")
@@ -107,6 +143,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             setDownloadListener { url, _, contentDisposition, mimeType, _ -> descargas.descargar(url, contentDisposition, mimeType) }
+            // Puente de la sección Correr; tiene que estar antes del primer loadUrl. Android lo pone en todos los frames,
+            // por eso exige una clave que solo recibe el frame de la app (ver PuenteCarrera.script y showApp).
+            addJavascriptInterface(PuenteCarrera(this@MainActivity).also { puente = it }, "RumboNativoPuente")
             visibility = View.INVISIBLE
         }
         splash = TextView(this).apply {
@@ -179,6 +218,11 @@ class MainActivity : ComponentActivity() {
 
     private fun showApp() {
         if (!alive) return
+        // window.RumboNativo solo existe en documentos del origen de la app, nunca en iframes de otros sitios.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(web, puente.script(), setOf("http://127.0.0.1:${NodeRunner.port}"))
+            puenteAlInicio = true
+        }
         // La clave entra por la URL una sola vez: el servidor la cambia por una cookie y redirige sin ella.
         web.loadUrl("http://127.0.0.1:${NodeRunner.port}/?mi_gym_token=${NodeRunner.token}")
         web.visibility = View.VISIBLE
@@ -255,6 +299,10 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         val BG = Color.parseColor("#0B0D10")
+        const val PREFS = "rumbo"
+        const val PREF_PERMISOS_PEDIDOS = "permisos_carrera_pedidos"
+        const val EVENTO_LISTO_JS = ";window.dispatchEvent(new CustomEvent('rumbo-nativo',{detail:'listo'}))"
+        const val EVENTO_PERMISOS_JS = "window.dispatchEvent(new CustomEvent('rumbo-nativo',{detail:'permisos'}))"
 
         // Si hay una ventana/diálogo abierto (aria-modal) le manda Escape, que la app ya entiende, y devuelve "handled".
         const val CLOSE_MODAL_JS = """(function(){

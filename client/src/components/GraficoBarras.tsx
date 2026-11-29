@@ -10,6 +10,10 @@ interface Props {
   vacio?: string
   /** Para conteos: las marcas del eje son enteras. */
   enteros?: boolean
+  /** Formato de las marcas del eje; por defecto kilos. */
+  formato?: (n: number) => string
+  /** Palabra del `aria-label` tras la cantidad de barras; por defecto 'semanas'. */
+  unidad?: string
 }
 
 const W = 640
@@ -17,7 +21,7 @@ const H = 240
 const M = { arriba: 14, derecha: 12, abajo: 32, izquierda: 44 }
 
 /** Barras en SVG, accesibles: cada barra es un botón con su descripción completa. */
-export function GraficoBarras({ titulo, datos, vacio, enteros = false }: Props) {
+export function GraficoBarras({ titulo, datos, vacio, enteros = false, formato = kg, unidad = 'semanas' }: Props) {
   const [activo, setActivo] = useState<number | null>(null)
 
   if (datos.length === 0 || datos.every(d => d.valor === 0)) {
@@ -34,11 +38,11 @@ export function GraficoBarras({ titulo, datos, vacio, enteros = false }: Props) 
 
   return (
     <figure className="grafico" onMouseLeave={() => setActivo(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${titulo}: ${datos.length} semanas`} className="grafico__svg">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${titulo}: ${datos.length} ${unidad}`} className="grafico__svg">
         {e.ticks.map(t => (
           <g key={t}>
             <line x1={M.izquierda} x2={W - M.derecha} y1={y(t)} y2={y(t)} className="grafico__guia" />
-            <text x={M.izquierda - 8} y={y(t) + 4} textAnchor="end" className="grafico__texto">{kg(t)}</text>
+            <text x={M.izquierda - 8} y={y(t) + 4} textAnchor="end" className="grafico__texto">{formato(t)}</text>
           </g>
         ))}
         {datos.map((d, i) => {

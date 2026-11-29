@@ -209,3 +209,73 @@ export interface ResumenProgreso {
   ultima_sesion: { id: number; titulo: string; fecha: string; duracion: number | null; volumen_kg: number } | null
   sesion_activa: { id: number; titulo: string; fecha: string } | null
 }
+
+// --- Running ---
+export type ModoCarrera = 'libre' | 'objetivo' | 'plan'
+export interface ObjetivoCarrera { tipo: 'distancia' | 'tiempo'; valor: number }
+export interface Intervalo { tipo: 'caminar' | 'correr' | 'suave' | 'rapido'; s: number }
+
+export interface CarreraItem {
+  id: number
+  inicio: string
+  duracion_s: number
+  distancia_m: number
+  ritmo_s_km: number | null
+  titulo: string
+  modo: ModoCarrera
+}
+
+export interface Parcial { km: number; distancia_m: number; duracion_s: number }
+
+/** Récord batido por una carrera (`tipo` '5k' | '10k' en segundos, 'larga' en metros); `anterior` es la marca previa. */
+export interface RecordCarrera { tipo: '5k' | '10k' | 'larga'; valor: number; anterior: number | null }
+
+export interface CarreraDetalle extends CarreraItem {
+  fin: string
+  nota: string | null
+  objetivo: ObjetivoCarrera | null
+  plan_id: string | null
+  plan_dia: number | null
+  parciales: Parcial[]
+  /** Un arreglo de [lat, lon] por tramo (cada pausa corta el tramo). */
+  recorrido: [number, number][][]
+  records: RecordCarrera[]
+}
+
+export interface ResumenCarreras {
+  semanas: { inicio: string; distancia_m: number; carreras: number }[]
+  esta_semana: { distancia_m: number; carreras: number }
+  total: number
+  records: {
+    mejor_5k: { segundos: number; carrera_id: number; inicio: string } | null
+    mejor_10k: { segundos: number; carrera_id: number; inicio: string } | null
+    mas_larga: { distancia_m: number; carrera_id: number; inicio: string } | null
+  }
+}
+
+export interface PlanCarrera {
+  id: string
+  nombre: string
+  descripcion: string
+  semanas: number
+  dias_por_semana: number
+  /** Números de día (base 0) ya hechos. */
+  completados: number[]
+  /** Número del próximo día (base 0) o null si terminó el plan. */
+  siguiente: number | null
+  dias: { numero: number; semana: number; dia: number; titulo: string; duracion_s: number }[]
+}
+
+/** Respuesta de POST /carreras/iniciar; es la configuración que recibe el servicio nativo. */
+export interface ConfigCarrera {
+  id: string
+  persona: string
+  modo: ModoCarrera
+  objetivo: ObjetivoCarrera | null
+  plan_id: string | null
+  plan_dia: number | null
+  intervalos: Intervalo[] | null
+  titulo: string
+}
+
+export interface ListaCarreras { total: number; limit: number; offset: number; items: CarreraItem[] }

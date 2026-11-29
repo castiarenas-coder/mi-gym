@@ -9,6 +9,7 @@ import { backupDb } from './backup.js';
 import { sembrarPlantillas } from './plantillas.js';
 import { cargarCatalogoEmpaquetado } from './catalogo.js';
 import { escucharEnLibre } from './puerto.js';
+import { importarPendientes } from './carreras/importar.js';
 
 const lan = process.argv.includes('--lan');
 const host = lan ? '0.0.0.0' : '127.0.0.1';
@@ -20,11 +21,14 @@ try {
   if (r.cargado) console.log(`Catálogo cargado: ${r.total} ejercicios`);
 } catch (err) { console.error('[catalogo]', err.message); }
 try { sembrarPlantillas(db); } catch (err) { console.error('[plantillas]', err.message); }
+// Carreras que el servicio nativo dejó en disco (también una que quedó en curso si el celular se apagó): se importan antes
+// de escuchar, cuando nadie más puede estar escribiéndolas.
+try { importarPendientes(db, config.carrerasDir, { huerfanas: true }); } catch (err) { console.error('[carreras]', err.message); }
 
 let cerrar = () => {};
 const app = createApp({
   db, imgDir: config.imgDir, mediaDir: config.mediaDir, clientDir: config.clientDir, version: leerVersion(config.raiz),
-  dbFile: path.resolve(config.dbFile), backupsDir: config.backupsDir, lan, port: config.port, plataforma: config.plataforma, token: config.token,
+  dbFile: path.resolve(config.dbFile), backupsDir: config.backupsDir, carrerasDir: config.carrerasDir, lan, port: config.port, plataforma: config.plataforma, token: config.token,
   supabase: config.supabase, rutaClave: path.join(config.dataDir ?? path.dirname(config.dbFile), 'clave-equipo'),
   // Solo la versión instalada en PC ofrece "Cerrar Rumbo Fit" (no hay consola desde la que cortarlo); en Android no tiene sentido.
   apagar: config.instalado && config.plataforma !== 'android' ? () => cerrar() : null,

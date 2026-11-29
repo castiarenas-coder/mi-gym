@@ -6,7 +6,7 @@
 
 import { claveSembrado, esPlantillaSinTocar } from '../plantillas.js';
 
-const TIPOS = ['persona', 'rutina', 'sesion', 'medida', 'perfil', 'favorito'];
+const TIPOS = ['persona', 'rutina', 'sesion', 'carrera', 'medida', 'perfil', 'favorito'];
 
 const doc = (tipo, clave, actualizado, datos) => ({ tipo, clave, actualizado, borrado: false, datos });
 const nulo = (v) => (v === undefined ? null : v);
@@ -40,6 +40,23 @@ function leerSesion(db, s) {
   });
 }
 
+// JSON guardado como texto (objetivo, parciales, recorrido): viaja como valor. Un texto que no es JSON viaja como cadena
+// y se guarda codificado, así que en todos los equipos se lee el mismo valor.
+const desdeJson = (texto, defecto) => {
+  if (texto == null) return defecto;
+  try { return JSON.parse(texto); } catch { return texto; }
+};
+const aJson = (v, defecto) => (v == null ? defecto : JSON.stringify(v));
+
+// El resumen y el recorrido reducido; los puntos completos (`carrera_puntos`) nunca salen del equipo que la registró.
+function leerCarrera(c) {
+  return doc('carrera', c.uid, c.actualizado, {
+    persona: c.persona_uid, inicio: c.inicio, fin: c.fin, duracion_s: c.duracion_s, distancia_m: c.distancia_m, modo: c.modo,
+    objetivo: desdeJson(c.objetivo, null), plan_id: c.plan_id, plan_dia: c.plan_dia, nota: c.nota,
+    parciales: desdeJson(c.parciales, []), recorrido: desdeJson(c.recorrido, []), mejor_5k_s: c.mejor_5k_s, mejor_10k_s: c.mejor_10k_s,
+  });
+}
+
 /** Documentos modificados o borrados después de `desde` (null = todos). Sin sesiones en curso. */
 export function cambiosLocales(db, desde) {
   const d = desde ?? '';
@@ -68,6 +85,10 @@ export function cambiosLocales(db, desde) {
        JOIN personas p ON p.id = s.persona_id LEFT JOIN rutinas r ON r.id = s.rutina_id
       WHERE s.estado != 'en_curso' AND s.actualizado > ?`).all(d))
     out.push(leerSesion(db, s));
+
+  for (const c of db.prepare(
+    'SELECT c.*, p.uid AS persona_uid FROM carreras c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
+    out.push(leerCarrera(c));
 
   for (const m of db.prepare(
     'SELECT m.*, p.uid AS persona_uid FROM medidas m JOIN personas p ON p.id = m.persona_id WHERE m.actualizado > ?').all(d)) {
@@ -112,15 +133,17 @@ const reviveSobre = (db, uid, fecha) => db.prepare(
 function matarAnteriores(db, personaLocalId, uid, T) {
   const muere = (tipo, clave, sql, ...p) => {
     db.prepare(sql).run(...p);
-    // Rutinas y sesiones se identifican por su uid, no por la persona: la muerte de esta persona no es un borrado del documento
-    // (una versión más nueva, ya pasada a otra persona por una unificación, tiene que seguir viva). Se quitan sin lápida.
-    if (tipo === 'rutina' || tipo === 'sesion') quitarLapida(db, tipo, clave);
+    // Rutinas, sesiones y carreras se identifican por su uid, no por la persona: la muerte de esta persona no es un borrado del
+    // documento (una versión más nueva, ya pasada a otra persona por una unificación, tiene que seguir viva). Se quitan sin lápida.
+    if (tipo === 'rutina' || tipo === 'sesion' || tipo === 'carrera') quitarLapida(db, tipo, clave);
     else db.prepare('INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha) VALUES (?, ?, ?)').run(tipo, clave, T);
   };
   for (const r of db.prepare('SELECT id, uid FROM rutinas WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
     muere('rutina', r.uid, 'DELETE FROM rutinas WHERE id = ?', r.id);
   for (const r of db.prepare('SELECT id, uid FROM sesiones WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
     muere('sesion', r.uid, 'DELETE FROM sesiones WHERE id = ?', r.id);
+  for (const r of db.prepare('SELECT id, uid FROM carreras WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
+    muere('carrera', r.uid, 'DELETE FROM carreras WHERE id = ?', r.id);
   for (const r of db.prepare('SELECT fecha FROM medidas WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
     muere('medida', `${uid}|${r.fecha}`, 'DELETE FROM medidas WHERE persona_id = ? AND fecha = ?', personaLocalId, r.fecha);
   for (const r of db.prepare('SELECT 1 FROM perfil WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
@@ -188,8 +211,8 @@ const MANEJADORES = {
       // Lo anterior al borrado está muerto por "gana el más nuevo" y se borra con lápida de la fecha del borrado.
       const nueva = db.prepare(`SELECT 1 FROM (
           SELECT actualizado FROM rutinas WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM sesiones WHERE persona_id = ?1
-          UNION ALL SELECT actualizado FROM medidas WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM perfil WHERE persona_id = ?1
-          UNION ALL SELECT actualizado FROM favoritos WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
+          UNION ALL SELECT actualizado FROM carreras WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM medidas WHERE persona_id = ?1
+          UNION ALL SELECT actualizado FROM perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM favoritos WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
       if (nueva) {
         db.prepare('UPDATE personas SET actualizado = ? WHERE id = ?').run(ahoraDespues(db, d.actualizado), local.id);
         matarAnteriores(db, local.id, d.clave, d.actualizado);
@@ -200,6 +223,7 @@ const MANEJADORES = {
       const claves = [['persona', d.clave],
         ...db.prepare('SELECT uid FROM rutinas WHERE persona_id = ?').all(local.id).map(r => ['rutina', r.uid]),
         ...db.prepare('SELECT uid FROM sesiones WHERE persona_id = ?').all(local.id).map(r => ['sesion', r.uid]),
+        ...db.prepare('SELECT uid FROM carreras WHERE persona_id = ?').all(local.id).map(r => ['carrera', r.uid]),
         ...db.prepare('SELECT fecha FROM medidas WHERE persona_id = ?').all(local.id).map(r => ['medida', `${d.clave}|${r.fecha}`]),
         ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(local.id).map(() => ['perfil', d.clave]),
         ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(local.id).map(r => ['favorito', `${d.clave}|${r.ejercicio_id}`])];
@@ -281,6 +305,30 @@ const MANEJADORES = {
     borrar(db, d, local) {
       db.prepare('DELETE FROM sesiones WHERE id = ?').run(local.id);
       quitarLapida(db, 'sesion', d.clave);
+    },
+  },
+
+  carrera: {
+    local: (db, clave) => db.prepare('SELECT id, actualizado FROM carreras WHERE uid = ?').get(clave),
+    escribir(db, d, local) {
+      const x = d.datos;
+      const pid = personaOReviva(db, x.persona, d);
+      if (typeof pid === 'string') return pid;
+      // Solo el resumen: los `carrera_puntos` que ya hubiera (el equipo que la registró) se conservan.
+      const valores = [pid, x.inicio, x.fin, x.duracion_s, x.distancia_m, x.modo ?? 'libre', aJson(x.objetivo, null), nulo(x.plan_id),
+        nulo(x.plan_dia), nulo(x.nota), aJson(x.parciales, '[]'), aJson(x.recorrido, '[]'), nulo(x.mejor_5k_s), nulo(x.mejor_10k_s)];
+      let id = local?.id;
+      if (id) db.prepare(`UPDATE carreras SET persona_id = ?, inicio = ?, fin = ?, duracion_s = ?, distancia_m = ?, modo = ?, objetivo = ?,
+          plan_id = ?, plan_dia = ?, nota = ?, parciales = ?, recorrido = ?, mejor_5k_s = ?, mejor_10k_s = ? WHERE id = ?`).run(...valores, id);
+      else id = Number(db.prepare(`INSERT INTO carreras (persona_id, inicio, fin, duracion_s, distancia_m, modo, objetivo, plan_id, plan_dia,
+          nota, parciales, recorrido, mejor_5k_s, mejor_10k_s, uid, actualizado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(...valores, d.clave, d.actualizado).lastInsertRowid);
+      db.prepare('UPDATE carreras SET actualizado = ? WHERE id = ?').run(d.actualizado, id);
+      return 'aplicado';
+    },
+    borrar(db, d, local) {
+      db.prepare('DELETE FROM carreras WHERE id = ?').run(local.id);
+      quitarLapida(db, 'carrera', d.clave);
     },
   },
 
@@ -422,8 +470,11 @@ function aplicarComun(db, d) {
     // Un hijo que no es posterior al borrado de su persona (haya revivido o no) está muerto.
     const hijoMuerto = d.tipo !== 'persona' && d.datos?.persona
       && fechaMuerte(db, d.datos.persona) >= d.actualizado;
+    // Un hijo muerto con identidad propia (rutina, sesión, carrera) se borra y deja lápida con su misma marca, igual en todos
+    // los equipos: así lo que depende de él (las sesiones de una rutina) no queda esperando un documento que nunca va a llegar.
+    if (hijoMuerto && (local || !(borradoLocal && borradoLocal >= d.actualizado))) res = documentoMuerto(db, d);
     // Con la misma fecha gana el borrado.
-    if (hijoMuerto || (local && (local.actualizado > d.actualizado || (local.actualizado === d.actualizado && mismoContenido(db, d)))) || (borradoLocal && borradoLocal >= d.actualizado) || (murio && murio >= d.actualizado)) res = 'ignorado';
+    else if (hijoMuerto || (local && (local.actualizado > d.actualizado || (local.actualizado === d.actualizado && mismoContenido(db, d)))) || (borradoLocal && borradoLocal >= d.actualizado) || (murio && murio >= d.actualizado)) res = 'ignorado';
     else {
       res = m.escribir(db, d, local);
       if (d.tipo === 'persona' && res === 'aplicado') {
@@ -483,6 +534,7 @@ export function quitarPersonaFusionada(db, id, uid) {
   const claves = [['persona', uid],
     ...db.prepare('SELECT uid FROM rutinas WHERE persona_id = ?').all(id).map(r => ['rutina', r.uid]),
     ...db.prepare('SELECT uid FROM sesiones WHERE persona_id = ?').all(id).map(r => ['sesion', r.uid]),
+    ...db.prepare('SELECT uid FROM carreras WHERE persona_id = ?').all(id).map(r => ['carrera', r.uid]),
     ...db.prepare('SELECT fecha FROM medidas WHERE persona_id = ?').all(id).map(r => ['medida', `${uid}|${r.fecha}`]),
     ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(id).map(() => ['perfil', uid]),
     ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(id).map(r => ['favorito', `${uid}|${r.ejercicio_id}`])];
@@ -536,9 +588,11 @@ export function fusionarPersona(db, origenId, destinoId, { receptor = false } = 
 
   const rutinas = db.prepare('SELECT id FROM rutinas WHERE persona_id = ?').all(origenId).map(r => r.id);
   const sesiones = db.prepare('SELECT id FROM sesiones WHERE persona_id = ?').all(origenId).map(r => r.id);
+  const carreras = db.prepare('SELECT id FROM carreras WHERE persona_id = ?').all(origenId).map(r => r.id);
   db.prepare('UPDATE rutinas SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   db.prepare('UPDATE sesiones SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
-  for (const [tabla, ids] of [['rutinas', rutinas], ['sesiones', sesiones]]) {
+  db.prepare('UPDATE carreras SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
+  for (const [tabla, ids] of [['rutinas', rutinas], ['sesiones', sesiones], ['carreras', carreras]]) {
     const fijar = db.prepare(`UPDATE ${tabla} SET actualizado = MAX(actualizado, ?) WHERE id = ?`);
     for (const id of ids) fijar.run(t, id);
     tocado += ids.length;
@@ -647,6 +701,7 @@ function aplicarHijoDeAlias(db, d, destino) {
   const pid = personaId(db, destino);
   if (d.tipo === 'rutina') db.prepare('UPDATE rutinas SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'sesion') db.prepare('UPDATE sesiones SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
+  else if (d.tipo === 'carrera') db.prepare('UPDATE carreras SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'medida') db.prepare('UPDATE medidas SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND fecha = ?').run(tFila, pid, x.fecha);
   else if (d.tipo === 'perfil') db.prepare('UPDATE perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
   else db.prepare('UPDATE favoritos SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND ejercicio_id = ?').run(tFila, pid, x.ejercicio_id);
@@ -664,11 +719,11 @@ function borrarHijoDeAlias(db, d, destino, resto) {
   return 'degradado';
 }
 
-// La versión más nueva de una rutina o sesión pertenece a una persona muerta: el documento está muerto. Si acá queda una
+// La versión más nueva de una rutina, sesión o carrera pertenece a una persona muerta: el documento está muerto. Si acá queda una
 // versión más vieja (de antes de que se supiera) se borra y se deja lápida con la misma marca del documento, para que los
 // que dependen de él (las sesiones de una rutina) no queden esperando. La nube ya tiene ese documento: no hay nada que subir.
 function documentoMuerto(db, d) {
-  if (d.tipo !== 'rutina' && d.tipo !== 'sesion') return 'ignorado';
+  if (d.tipo !== 'rutina' && d.tipo !== 'sesion' && d.tipo !== 'carrera') return 'ignorado';
   const local = MANEJADORES[d.tipo].local(db, d.clave);
   if (local && local.actualizado > d.actualizado) return 'ignorado';
   if (local) MANEJADORES[d.tipo].borrar(db, d, local);

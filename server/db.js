@@ -43,6 +43,7 @@ const COLUMNAS = {
   medidas: 'persona_id, fecha, peso_kg, cintura, pecho, brazo, pierna, grasa_pct',
   perfil: 'persona_id, altura, edad, sexo, actividad, objetivo, fecha_nacimiento',
   favoritos: 'persona_id, ejercicio_id',
+  carreras: 'persona_id, inicio, fin, duracion_s, distancia_m, modo, objetivo, plan_id, plan_dia, nota, parciales, recorrido, mejor_5k_s, mejor_10k_s',
 };
 const TRIGGERS_DOCUMENTO = [['personas', 'persona'], ['rutinas', 'rutina'], ['sesiones', 'sesion']];
 const TRIGGERS_NATURALES = [
@@ -56,6 +57,28 @@ const HIJOS = [
   ['sesion_ejercicios', 'sesiones', (r) => `${r}.sesion_id`],
   ['series_hechas', 'sesiones', (r) => `${r}.sesion_id`],
 ];
+
+// Disparadores de un documento propio (uid + actualizado + lápida al borrar). Mismo SQL que la migración 6 genera
+// para `sesiones`; la 6 no se toca porque está publicada.
+function sqlTriggersDocumento(t, tipo) {
+  return `
+      CREATE TRIGGER ${t}_uid AFTER INSERT ON ${t} WHEN NEW.uid IS NULL BEGIN
+        UPDATE ${t} SET uid = ${UUID_V4(`${t}.id`)} WHERE id = NEW.id;
+      END;
+      CREATE TRIGGER ${t}_alta AFTER INSERT ON ${t} WHEN NEW.actualizado IS NULL BEGIN
+        UPDATE ${t} SET actualizado = ${AHORA} WHERE id = NEW.id;
+      END;
+      CREATE TRIGGER ${t}_cambio AFTER UPDATE OF ${COLUMNAS[t]} ON ${t} WHEN NEW.actualizado IS OLD.actualizado BEGIN
+        UPDATE ${t} SET actualizado = ${MONOTONO} WHERE id = NEW.id;
+      END;
+      CREATE TRIGGER ${t}_recrea AFTER INSERT ON ${t} WHEN NEW.uid IS NOT NULL BEGIN
+        DELETE FROM sync_borrados WHERE tipo = '${tipo}' AND clave = NEW.uid;
+      END;
+      -- OR IGNORE: en un borrado en cascada la lápida ya la dejó la persona, con su fecha.
+      CREATE TRIGGER ${t}_baja AFTER DELETE ON ${t} BEGIN
+        INSERT OR IGNORE INTO sync_borrados (tipo, clave, fecha) VALUES ('${tipo}', OLD.uid, ${AHORA});
+      END;`;
+}
 
 // Migraciones en orden. Nunca se edita una ya publicada: se agrega una nueva al final.
 export const MIGRACIONES = [
@@ -391,6 +414,64 @@ export const MIGRACIONES = [
       CREATE TRIGGER ${t}_${ev.toLowerCase()}_marca AFTER ${ev} ON ${t} BEGIN
         UPDATE ${padre} SET actualizado = ${MONOTONO} WHERE id = ${idPadre(ev === 'DELETE' ? 'OLD' : 'NEW')};
       END;`).join('\n')).join('\n')}
+    `,
+  },
+  {
+    // Running: carreras (documento sincronizado, con recorrido reducido) y sus puntos completos (solo locales).
+    version: 7,
+    sql: `
+      CREATE TABLE carreras (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        inicio TEXT NOT NULL,
+        fin TEXT NOT NULL,
+        duracion_s INTEGER NOT NULL,
+        distancia_m REAL NOT NULL,
+        modo TEXT NOT NULL DEFAULT 'libre',
+        objetivo TEXT,
+        plan_id TEXT,
+        plan_dia INTEGER,
+        nota TEXT,
+        parciales TEXT NOT NULL DEFAULT '[]',
+        recorrido TEXT NOT NULL DEFAULT '[]',
+        mejor_5k_s INTEGER,
+        mejor_10k_s INTEGER,
+        actualizado TEXT
+      );
+      CREATE UNIQUE INDEX idx_carreras_uid ON carreras(uid);
+      CREATE INDEX idx_carreras_persona ON carreras(persona_id, inicio);
+      CREATE TABLE carrera_puntos (
+        carrera_id INTEGER NOT NULL REFERENCES carreras(id) ON DELETE CASCADE,
+        orden INTEGER NOT NULL,
+        t INTEGER NOT NULL,
+        lat REAL NOT NULL,
+        lon REAL NOT NULL,
+        precision REAL,
+        pausa INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (carrera_id, orden)
+      );
+      ${sqlTriggersDocumento('carreras', 'carrera')}
+
+      -- Igual que el de la migración 6, con una línea más: las carreras de la persona.
+      DROP TRIGGER personas_baja;
+      CREATE TRIGGER personas_baja BEFORE DELETE ON personas BEGIN
+        INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha)
+          SELECT k.tipo, k.clave, ${AHORA} FROM (
+            SELECT 'persona' AS tipo, OLD.uid AS clave
+            UNION ALL SELECT 'rutina', uid FROM rutinas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'sesion', uid FROM sesiones WHERE persona_id = OLD.id
+            UNION ALL SELECT 'carrera', uid FROM carreras WHERE persona_id = OLD.id
+            UNION ALL SELECT 'medida', OLD.uid || '|' || fecha FROM medidas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'perfil', OLD.uid FROM perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'favorito', OLD.uid || '|' || ejercicio_id FROM favoritos WHERE persona_id = OLD.id
+          ) k;
+        INSERT OR REPLACE INTO sync_muertas (persona, fecha)
+          SELECT clave, fecha FROM sync_borrados WHERE tipo = 'persona' AND clave = OLD.uid;
+      END;
+
+      -- La versión anterior ignoró los 'carrera' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
+      DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
     `,
   },
 ];

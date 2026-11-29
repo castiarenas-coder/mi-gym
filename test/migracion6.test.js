@@ -35,7 +35,7 @@ test('la migración 6 conserva las filas y asigna uid y actualizado', () => {
   const antes = {};
   for (const t of ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'series_hechas', 'medidas', 'perfil', 'favoritos'])
     antes[t] = db.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n;
-  assert.equal(migrar(db), 6);
+  assert.equal(migrar(db, MIGRACIONES.filter(m => m.version <= 6)), 6);
   assert.equal(versionActual(db), 6);
   for (const t of Object.keys(antes)) assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n, antes[t], t);
   const uids = [];

@@ -11,7 +11,7 @@ import { cambiosLocales, fusionarPersona, quitarPersonaFusionada, resolverAlias 
 import { reiniciarBajada, leer } from './sync/motor.js';
 
 // Orden de inserción (padres antes que hijos). Para borrar se recorre al revés.
-export const TABLAS_USUARIO = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'medidas', 'perfil', 'favoritos', 'ajustes'];
+export const TABLAS_USUARIO = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'medidas', 'perfil', 'favoritos', 'ajustes'];
 
 export class ErrorRespaldo extends Error {
   constructor(mensaje, status = 400) { super(mensaje); this.status = status; }
@@ -41,7 +41,7 @@ function validar(datos, db) {
   }
   if (!datos.personas.length) throw new ErrorRespaldo('El archivo no tiene ninguna persona.');
   const personas = new Set(datos.personas.map(f => f.id));
-  for (const t of ['rutinas', 'sesiones', 'medidas', 'perfil', 'favoritos']) {
+  for (const t of ['rutinas', 'sesiones', 'carreras', 'medidas', 'perfil', 'favoritos']) {
     if (datos[t].some(f => f.persona_id === null || f.persona_id === undefined || !personas.has(f.persona_id))) {
       throw new ErrorRespaldo(`El archivo tiene filas de "${t}" sin una persona válida.`);
     }

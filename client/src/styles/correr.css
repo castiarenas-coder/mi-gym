@@ -1,0 +1,57 @@
+/* ---- Correr ---- */
+.correr__armar { display: grid; gap: 14px; }
+.correr__objetivo, .correr__planes { display: grid; gap: 10px; }
+.correr__texto { margin: 0 0 8px; }
+.correr__semana { display: grid; gap: 2px; justify-items: start; }
+.correr__etiqueta { color: var(--texto-suave); font-size: var(--t-chico); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.correr__km { font-size: var(--t-display); line-height: 1; color: var(--acento); }
+
+.plan { display: grid; gap: 2px; text-align: left; padding: 12px 14px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-m); }
+.plan:hover { border-color: var(--acento); }
+.plan--activo { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 10%, var(--superficie)); }
+.plan__nombre { font-size: 1rem; }
+.plan__desc { color: var(--texto-suave); font-size: 0.9rem; }
+.plan__sigue { color: var(--acento); font-weight: 700; font-size: 0.9rem; }
+
+/* ---- Carrera en curso ---- */
+.en-curso { text-align: center; justify-items: center; gap: 20px; }
+.en-curso__etiqueta { color: var(--texto-suave); font-size: var(--t-chico); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.en-curso__principal { display: grid; gap: 4px; }
+.en-curso__tiempo { font-size: 5rem; line-height: 1; }
+.en-curso__datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; }
+.en-curso__dato { display: grid; gap: 4px; min-width: 0; }
+.en-curso__dato .numero { font-size: 1.5rem; overflow-wrap: anywhere; }
+.en-curso__pausa { margin: 0; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--aviso); color: var(--aviso); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.en-curso__objetivo { display: grid; gap: 6px; width: 100%; }
+.barra { height: 10px; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 999px; overflow: hidden; }
+.barra__relleno { display: block; height: 100%; background: var(--acento); transition: width 0.3s linear; }
+.en-curso__intervalo { width: 100%; display: grid; gap: 4px; }
+.en-curso__intervalo p { margin: 0; }
+.en-curso__intervalo-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.en-curso__tipo { font-size: 1.5rem; text-transform: uppercase; }
+.en-curso__intervalo-fila .numero { font-size: 2.25rem; }
+.en-curso__botones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.en-curso--cuenta { min-height: 60vh; align-content: center; }
+.en-curso__preparate { margin: 0; font-size: var(--t-subtitulo); font-weight: 800; text-transform: uppercase; }
+.en-curso__cuenta { font-size: 9rem; line-height: 1; color: var(--acento); }
+
+/* ---- Resumen de una carrera ---- */
+.resumen-carrera { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: center; }
+.resumen-carrera__dato { display: grid; gap: 4px; min-width: 0; }
+.resumen-carrera__etiqueta { color: var(--texto-suave); font-size: var(--t-chico); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.resumen-carrera__valor { font-size: 1.5rem; overflow-wrap: anywhere; }
+.records-carrera { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.records-carrera__item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 14px; border-radius: var(--radio-m); border: 1px solid var(--record); background: color-mix(in srgb, var(--record) 10%, var(--superficie)); color: var(--record); }
+.records-carrera__antes { color: var(--texto-suave); font-size: 0.9rem; }
+.nota-carrera { display: grid; gap: 12px; }
+
+/* Leyenda del recorrido: la forma (círculo / cuadrado) distingue salida y llegada aun sin color. */
+.recorrido__leyenda { display: flex; gap: 16px; margin-top: 8px; color: var(--texto-suave); font-size: var(--t-chico); font-weight: 700; }
+.recorrido__leyenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.recorrido__marca { width: 12px; height: 12px; display: inline-block; }
+.recorrido__marca--salida { border-radius: 50%; background: var(--ok); }
+.recorrido__marca--llegada { background: var(--peligro); }
+
+@media (min-width: 900px) {
+  .correr, .en-curso { max-width: 640px; }
+}

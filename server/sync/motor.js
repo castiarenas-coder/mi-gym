@@ -35,8 +35,8 @@ const SQLITE_TRANSITORIOS = new Set([5, 6, 7, 10, 13]); // BUSY, LOCKED, NOMEM, 
 const esTransitorio = (err) => SQLITE_TRANSITORIOS.has((err?.errcode ?? 0) & 0xff)
   || /database is locked|database table is locked|busy|disk i\/o|disk is full|out of memory/i.test(String(err?.message));
 
-// personas -> rutinas y perfiles -> sesiones, medidas y favoritos
-const RANGO = { persona: 0, rutina: 1, perfil: 1, sesion: 2, medida: 2, favorito: 2 };
+// personas -> rutinas y perfiles -> sesiones, carreras, medidas y favoritos
+const RANGO = { persona: 0, rutina: 1, perfil: 1, sesion: 2, carrera: 2, medida: 2, favorito: 2 };
 const ordenar = (docs) => [...docs].sort((a, b) => (RANGO[a.tipo] ?? 9) - (RANGO[b.tipo] ?? 9));
 const claveDe = (d) => `${d.tipo}|${d.clave}`;
 

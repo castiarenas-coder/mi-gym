@@ -143,8 +143,9 @@ function Consentimiento({ onError }: { onError: (e: Error) => void }) {
   return (
     <div className="bloque">
       <p className="bloque__ayuda">
-        Para sincronizar, tus datos se guardan en la nube: personas, rutinas, entrenamientos, medidas y favoritos. Tu peso y tus medidas corporales son
-        datos de salud (datos sensibles según la Ley 25.326 de Protección de Datos Personales) y también se suben. Solo vos podés verlos con tu cuenta.
+        Para sincronizar, tus datos se guardan en la nube: personas, rutinas, entrenamientos, recorridos de carrera, medidas y favoritos. Los recorridos
+        de carrera incluyen tu ubicación (por dónde corriste). Tu peso y tus medidas corporales son datos de salud (datos sensibles según la Ley 25.326
+        de Protección de Datos Personales) y también se suben. Solo vos podés verlos con tu cuenta.
       </p>
       <p className="bloque__ayuda">Responsable de los datos: Rumbo Fit.</p>
       <p className="bloque__ayuda">Finalidad: sincronizar tus datos entre tus equipos.</p>

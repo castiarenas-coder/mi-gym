@@ -59,3 +59,9 @@ test('las variables de entorno reemplazan el proyecto de la nube', () => {
 test('MI_GYM_SUPABASE=no apaga la cuenta', () => {
   assert.equal(resolverConfig({ MI_GYM_SUPABASE: 'no' }, raiz).supabase, null);
 });
+
+test('carrerasDir vive en la carpeta de datos', () => {
+  const datos = path.resolve('/datos/Mi Gym');
+  assert.equal(resolverConfig({ MI_GYM_DATA: datos }, raiz).carrerasDir, path.join(datos, 'carreras'));
+  assert.equal(resolverConfig({}, raiz).carrerasDir, path.join(raiz, "data", 'carreras'));
+});

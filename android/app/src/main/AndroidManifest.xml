@@ -5,6 +5,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Aviso de fin de descanso (navigator.vibrate) -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Correr: GPS en un servicio en primer plano con su notificación; se piden recién al tocar "Empezar". -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Avisos de voz a tiempo con la pantalla apagada -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:name=".App"
@@ -29,6 +37,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Registro de la carrera (GPS, archivo, voz y notificación) -->
+        <service
+            android:name=".ServicioCarrera"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- Compartir el archivo de respaldo (Android 9 o menos, sin MediaStore) -->
         <provider

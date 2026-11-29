@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
-import { cambiosLocales, aplicarDocumento } from '../server/sync/documentos.js';
+import { cambiosLocales, aplicarDocumento, registrarAlias } from '../server/sync/documentos.js';
 
 // Los cortes se toman con el reloj de la base (el mismo que escribe `actualizado`), no con el de JS.
 // (las marcas son monótonas: varios hijos insertados en el mismo instante adelantan al padre unos milisegundos, así que
 // el corte es el mayor entre el reloj y todas las marcas existentes)
 const corteDb = (db) => db.prepare(`SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ','now'), COALESCE((SELECT MAX(a) FROM (
   SELECT MAX(actualizado) a FROM personas UNION ALL SELECT MAX(actualizado) FROM rutinas UNION ALL SELECT MAX(actualizado) FROM sesiones
-  UNION ALL SELECT MAX(actualizado) FROM medidas UNION ALL SELECT MAX(actualizado) FROM perfil UNION ALL SELECT MAX(actualizado) FROM favoritos)), '')) t`).get().t;
+  UNION ALL SELECT MAX(actualizado) FROM medidas UNION ALL SELECT MAX(actualizado) FROM perfil UNION ALL SELECT MAX(actualizado) FROM favoritos
+  UNION ALL SELECT MAX(actualizado) FROM carreras)), '')) t`).get().t;
 const esperar = (ms = 5) => { const t = Date.now() + ms; while (Date.now() < t); };
 
 function base() {
@@ -35,12 +36,17 @@ function conDatos() {
     INSERT INTO medidas (persona_id, fecha, peso_kg, grasa_pct) VALUES (${pid}, '2026-01-01', 60, 20);
     INSERT INTO perfil (persona_id, altura, edad, sexo, actividad, objetivo, fecha_nacimiento) VALUES (${pid}, 165, 30, 'f', 'media', 'masa', '1996-01-01');
     INSERT INTO favoritos (persona_id, ejercicio_id) VALUES (${pid}, 'A');
+    INSERT INTO carreras (id, persona_id, inicio, fin, duracion_s, distancia_m, modo, objetivo, plan_id, plan_dia, nota, parciales, recorrido, mejor_5k_s, mejor_10k_s)
+      VALUES (30, ${pid}, '2026-01-03T07:00:00.000Z', '2026-01-03T07:30:00.000Z', 1700, 5200.5, 'objetivo', '{"tipo":"distancia","valor":5000}', 'empezar', 4, 'linda',
+        '[{"km":1,"segundos":330}]', '[{"lat":-34.6,"lon":-58.4,"t":0},{"lat":-34.61,"lon":-58.41,"t":1700000}]', 1650, NULL);
+    INSERT INTO carrera_puntos (carrera_id, orden, t, lat, lon, precision, pausa) VALUES
+      (30, 0, 1767423600000, -34.6, -58.4, 5, 0), (30, 1, 1767423602000, -34.605, -58.405, 6, 0), (30, 2, 1767425300000, -34.61, -58.41, 4, 0);
   `);
   return db;
 }
 // Aplica todos los documentos de `origen` en `destino` en un orden fijo (personas primero).
 function copiar(origen, destino) {
-  const orden = ['persona', 'rutina', 'sesion', 'medida', 'perfil', 'favorito'];
+  const orden = ['persona', 'rutina', 'sesion', 'carrera', 'medida', 'perfil', 'favorito'];
   const docs = cambiosLocales(origen, null).sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo));
   return docs.map(d => aplicarDocumento(destino, d));
 }
@@ -55,13 +61,15 @@ const snapshot = (db) => ({
   medidas: filas(db, 'SELECT fecha, peso_kg, grasa_pct, actualizado FROM medidas'),
   perfil: filas(db, `SELECT altura, edad, sexo, actividad, objetivo, fecha_nacimiento, actualizado FROM perfil WHERE persona_id = ${ANA}`),
   favoritos: filas(db, `SELECT ejercicio_id, actualizado FROM favoritos WHERE persona_id = ${ANA}`),
+  carreras: filas(db, `SELECT c.uid, c.inicio, c.fin, c.duracion_s, c.distancia_m, c.modo, c.objetivo, c.plan_id, c.plan_dia, c.nota, c.parciales, c.recorrido,
+    c.mejor_5k_s, c.mejor_10k_s, c.actualizado, p.uid p FROM carreras c JOIN personas p ON p.id = c.persona_id ORDER BY c.uid`),
 });
 
 test('cambiosLocales lista cada tipo de documento y excluye sesiones en curso', () => {
   const db = conDatos();
   const docs = cambiosLocales(db, null);
   const tipos = docs.map(d => d.tipo).sort();
-  assert.deepEqual(tipos, ['favorito', 'medida', 'perfil', 'persona', 'persona', 'rutina', 'sesion']);
+  assert.deepEqual(tipos, ['carrera', 'favorito', 'medida', 'perfil', 'persona', 'persona', 'rutina', 'sesion']);
   assert.ok(docs.every(d => d.borrado === false && d.datos && d.clave && d.actualizado));
   const ana = uidPersona(db, 'Ana');
   assert.ok(docs.some(d => d.tipo === 'medida' && d.clave === `${ana}|2026-01-01`));
@@ -198,7 +206,7 @@ test('un borrado local más nuevo impide que reviva un documento remoto viejo', 
 test('un documento que depende de una persona ausente queda en espera', () => {
   const a = conDatos();
   const b = base();
-  for (const tipo of ['rutina', 'sesion', 'medida', 'perfil', 'favorito'])
+  for (const tipo of ['rutina', 'sesion', 'carrera', 'medida', 'perfil', 'favorito'])
     assert.equal(aplicarDocumento(b, cambiosLocales(a, null).find(d => d.tipo === tipo)), 'en_espera', tipo);
   assert.equal(filas(b, 'SELECT 1 FROM sesiones').length, 0);
 });
@@ -333,8 +341,8 @@ test('con la persona borrada localmente: lo anterior al borrado se ignora y lo p
   const b = base();
   copiar(a, b);
   b.exec("DELETE FROM personas WHERE nombre = 'Ana'");
-  for (const tipo of ['rutina', 'sesion', 'medida', 'perfil', 'favorito']) {
-    const d = cambiosLocales(a, null).find(x => x.tipo === tipo);
+  for (const tipo of ['rutina', 'sesion', 'carrera', 'medida', 'perfil', 'favorito']) {
+    const d =cambiosLocales(a, null).find(x => x.tipo === tipo);
     assert.equal(aplicarDocumento(b, { ...d, actualizado: '0000' }), 'ignorado', tipo);
     assert.equal(aplicarDocumento(b, { ...d, actualizado: '9999' }), 'aplicado', tipo);
   }
@@ -363,7 +371,7 @@ test('borrar una persona local deja lápida de ella y de todo lo suyo con la mis
   const ana = uidPersona(db, 'Ana');
   db.exec("DELETE FROM personas WHERE nombre = 'Ana'");
   const borrados = cambiosLocales(db, corte).filter(d => d.borrado);
-  assert.deepEqual(borrados.map(d => d.tipo).sort(), ['favorito', 'medida', 'perfil', 'persona', 'rutina', 'sesion', 'sesion']);
+  assert.deepEqual(borrados.map(d => d.tipo).sort(), ['carrera', 'favorito', 'medida', 'perfil', 'persona', 'rutina', 'sesion', 'sesion']);
   assert.equal(new Set(borrados.map(d => d.actualizado)).size, 1);
   assert.equal(filas(db, 'SELECT fecha FROM sync_muertas WHERE persona = ?', ana)[0].fecha, borrados[0].actualizado);
 });
@@ -376,8 +384,10 @@ test('un borrado remoto de una persona que nunca estuvo acá la anota como muert
   const rutina = docs.find(d => d.tipo === 'rutina');
   const T = '2026-06-01T00:00:00.000Z';
   assert.equal(aplicarDocumento(b, { tipo: 'persona', clave: persona.clave, actualizado: T, borrado: true, datos: null }), 'ignorado');
-  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: '2026-05-01T00:00:00.000Z' }), 'ignorado');
-  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: T }), 'ignorado');
+  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: '2026-05-01T00:00:00.000Z' }), 'aplicado');
+  assert.equal(aplicarDocumento(b, { ...rutina, actualizado: T }), 'aplicado');
+  // Muerta por el borrado: queda lápida con su marca (lo que dependa de ella no espera).
+  assert.deepEqual(filas(b, "SELECT fecha FROM sync_borrados WHERE tipo = 'rutina'"), [{ fecha: T }]);
   // La persona viva más nueva la revive y limpia el registro; una más vieja o igual al borrado no.
   assert.equal(aplicarDocumento(b, { ...persona, actualizado: T }), 'ignorado');
   assert.equal(aplicarDocumento(b, { ...persona, actualizado: '2026-06-02T00:00:00.000Z' }), 'degradado');
@@ -457,4 +467,217 @@ test('una edición local sobre una marca futura la supera por un milisegundo (ta
   db.exec("UPDATE rutinas SET actualizado = '2000-01-01T00:00:00.000Z'");
   db.exec("UPDATE rutinas SET nombre = 'x'");
   assert.ok(filas(db, 'SELECT actualizado FROM rutinas')[0].actualizado > '2020');
+});
+
+// ---------- carreras ----------
+
+const docCarrera = (db) => cambiosLocales(db, null).find(d => d.tipo === 'carrera');
+const puntos = (db) => db.prepare('SELECT COUNT(*) n FROM carrera_puntos').get().n;
+
+test('cambiosLocales lista la carrera con resumen y recorrido, sin los puntos', () => {
+  const db = conDatos();
+  const d = docCarrera(db);
+  assert.equal(d.clave, db.prepare('SELECT uid FROM carreras WHERE id = 30').get().uid);
+  assert.equal(d.borrado, false);
+  assert.deepEqual(Object.keys(d.datos), ['persona', 'inicio', 'fin', 'duracion_s', 'distancia_m', 'modo', 'objetivo', 'plan_id',
+    'plan_dia', 'nota', 'parciales', 'recorrido', 'mejor_5k_s', 'mejor_10k_s']);
+  assert.equal(d.datos.persona, uidPersona(db, 'Ana'));
+  assert.ok(Array.isArray(d.datos.recorrido));
+  assert.equal(d.datos.recorrido.length, 2);
+  assert.deepEqual(d.datos.parciales, [{ km: 1, segundos: 330 }]);
+  assert.deepEqual(d.datos.objetivo, { tipo: 'distancia', valor: 5000 });
+  assert.ok(!('puntos' in d.datos));
+  assert.ok(!JSON.stringify(d).includes('-34.605'), 'los puntos completos no viajan');
+});
+
+test('ida y vuelta de una carrera: mismo resumen en destino y sin carrera_puntos', () => {
+  const a = conDatos();
+  const b = base();
+  copiar(a, b);
+  assert.equal(snapshot(b).carreras.length, 1);
+  assert.deepEqual(snapshot(b).carreras, snapshot(a).carreras);
+  assert.equal(puntos(b), 0);
+  assert.equal(puntos(a), 3);
+  assert.deepEqual(docCarrera(b), docCarrera(a));
+  // Una edición remota llega a quien la registró: pisa el resumen y conserva sus puntos completos.
+  esperar();
+  b.exec("UPDATE carreras SET nota = 'editada en B'");
+  const editada = docCarrera(b);
+  assert.equal(aplicarDocumento(a, editada), 'aplicado');
+  assert.equal(a.prepare('SELECT nota FROM carreras').get().nota, 'editada en B');
+  assert.equal(a.prepare('SELECT actualizado FROM carreras').get().actualizado, editada.actualizado);
+  assert.equal(puntos(a), 3);
+});
+
+test('aplicar una carrera no genera cambios para subir', () => {
+  const a = conDatos();
+  const b = base();
+  esperar(10);
+  const antes = corteDb(a);
+  esperar(10);
+  copiar(a, b);
+  const recibida = docCarrera(a);
+  // Lo aplicado conserva la marca del documento (no es un cambio local nuevo).
+  assert.deepEqual(cambiosLocales(b, antes).filter(d => d.tipo === 'carrera'), []);
+  assert.deepEqual(docCarrera(b), recibida);
+  assert.equal(aplicarDocumento(b, recibida), 'ignorado');
+  // Y aplicada sobre la que tiene los puntos tampoco mueve la marca.
+  esperar();
+  b.exec("UPDATE carreras SET nota = 'otra'");
+  const nueva = docCarrera(b);
+  const corte = corteDb(a);
+  esperar(10);
+  assert.equal(aplicarDocumento(a, nueva), 'aplicado');
+  assert.deepEqual(cambiosLocales(a, corte).filter(d => d.actualizado !== nueva.actualizado), []);
+  assert.equal(docCarrera(a).actualizado, nueva.actualizado);
+});
+
+test('un borrado remoto de carrera la elimina sin dejar lápida que se re-suba', () => {
+  const a = conDatos();
+  const b = base();
+  copiar(a, b);
+  const viva = docCarrera(b);
+  const corte = corteDb(b);
+  esperar(10);
+  b.exec('DELETE FROM carreras');
+  const doc = cambiosLocales(b, corte).find(d => d.tipo === 'carrera');
+  assert.equal(doc.borrado, true);
+  const corteA = corteDb(a);
+  esperar(10);
+  assert.equal(aplicarDocumento(a, doc), 'aplicado');
+  assert.equal(filas(a, 'SELECT 1 FROM carreras').length, 0);
+  assert.equal(puntos(a), 0);
+  assert.deepEqual(cambiosLocales(a, corteA), []);
+  assert.equal(aplicarDocumento(a, doc), 'ignorado');
+  // La versión viva vieja no revive sobre la lápida local.
+  assert.equal(aplicarDocumento(b, viva), 'ignorado');
+  assert.equal(filas(b, 'SELECT 1 FROM carreras').length, 0);
+});
+
+test('borrar una persona remota se lleva sus carreras y no deja lápidas por subir', () => {
+  const a = conDatos();
+  const b = base();
+  copiar(a, b);
+  assert.equal(filas(b, 'SELECT 1 FROM carreras').length, 1);
+  const corte = corteDb(a);
+  esperar(10);
+  a.exec("DELETE FROM personas WHERE nombre = 'Ana'");
+  const doc = cambiosLocales(a, corte).find(d => d.tipo === 'persona');
+  assert.ok(cambiosLocales(a, corte).some(d => d.tipo === 'carrera' && d.borrado), 'quien borra deja lápida de la carrera');
+  const corteB = corteDb(b);
+  esperar(10);
+  assert.equal(aplicarDocumento(b, doc), 'aplicado');
+  assert.equal(filas(b, 'SELECT 1 FROM carreras').length, 0);
+  assert.deepEqual(cambiosLocales(b, corteB), []);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo = 'carrera'").length, 0);
+});
+
+test('un borrado remoto de persona con una carrera local más nueva revive la persona y conserva la carrera', () => {
+  const a = conDatos();
+  const b = base();
+  copiar(a, b);
+  const ana = uidPersona(b, 'Ana');
+  esperar(10);
+  const T = corteDb(b);
+  esperar(10);
+  b.exec("UPDATE carreras SET nota = 'posterior al borrado'");
+  b.exec("UPDATE rutinas SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE sesiones SET actualizado = '2000-01-01T00:00:00.000Z'");
+  b.exec("UPDATE medidas SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE perfil SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE favoritos SET actualizado = '2000-01-01T00:00:00.000Z'");
+  assert.equal(aplicarDocumento(b, { tipo: 'persona', clave: ana, actualizado: T, borrado: true, datos: null }), 'ignorado');
+  assert.ok(filas(b, 'SELECT actualizado FROM personas WHERE uid = ?', ana)[0].actualizado > T);
+  assert.deepEqual(filas(b, 'SELECT nota FROM carreras'), [{ nota: 'posterior al borrado' }]);
+  assert.equal(filas(b, 'SELECT 1 FROM rutinas').length, 0);
+  assert.deepEqual(filas(b, 'SELECT fecha, viva FROM sync_muertas'), [{ fecha: T, viva: 1 }]);
+
+  // Una carrera anterior al borrado muere sin lápida (se identifica por su uid, como rutinas y sesiones).
+  const c = conDatos();
+  const d = base();
+  copiar(c, d);
+  const anaD = uidPersona(d, 'Ana');
+  esperar(10);
+  const T2 = corteDb(d);
+  esperar(10);
+  d.exec("UPDATE rutinas SET nombre = 'nueva'"); // algo posterior: la persona revive
+  d.exec("UPDATE carreras SET actualizado = '2000-01-01T00:00:00.000Z'");
+  assert.equal(aplicarDocumento(d, { tipo: 'persona', clave: anaD, actualizado: T2, borrado: true, datos: null }), 'ignorado');
+  assert.equal(filas(d, 'SELECT 1 FROM rutinas').length, 1);
+  assert.equal(filas(d, 'SELECT 1 FROM carreras').length, 0);
+  assert.equal(filas(d, "SELECT 1 FROM sync_borrados WHERE tipo = 'carrera'").length, 0);
+});
+
+test('una carrera no posterior al borrado de su persona muere (con lápida de su marca); una posterior la recupera', () => {
+  const a = conDatos();
+  const b = base();
+  const persona = cambiosLocales(a, null).find(d => d.tipo === 'persona' && d.datos.nombre === 'Ana');
+  const carrera = docCarrera(a);
+  const T = '2026-06-01T00:00:00.000Z';
+  aplicarDocumento(b, { tipo: 'persona', clave: persona.clave, actualizado: T, borrado: true, datos: null });
+  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: '2026-05-01T00:00:00.000Z' }), 'aplicado');
+  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: T }), 'aplicado');
+  assert.deepEqual(filas(b, "SELECT fecha FROM sync_borrados WHERE tipo = 'carrera'"), [{ fecha: T }]);
+  assert.equal(filas(b, 'SELECT 1 FROM carreras').length, 0);
+  assert.equal(aplicarDocumento(b, { ...carrera, actualizado: '2026-07-01T00:00:00.000Z' }), 'aplicado');
+  assert.deepEqual(filas(b, 'SELECT nombre FROM personas WHERE uid = ?', persona.clave), [{ nombre: 'Persona recuperada' }]);
+  assert.deepEqual(filas(b, 'SELECT c.actualizado, p.uid FROM carreras c JOIN personas p ON p.id = c.persona_id'),
+    [{ actualizado: '2026-07-01T00:00:00.000Z', uid: persona.clave }]);
+});
+
+test('una carrera de una persona unificada se aplica bajo la conservada y queda re-estampada', () => {
+  const a = conDatos();
+  const ana = uidPersona(a, 'Ana');
+  const carrera = { ...docCarrera(a), actualizado: '2026-07-01T00:00:00.000Z' };
+  const b = base();
+  const conservada = '00000000-0000-4000-8000-000000000000'; // menor que cualquier uid aleatorio
+  b.prepare("INSERT INTO personas (uid, nombre, color, creada) VALUES (?, 'Ana', '#fff', 'x')").run(conservada);
+  registrarAlias(b, ana, conservada, '2026-06-01T00:00:00.000Z', { nombre: 'Ana', color: '#fff', avatar: '', creada: 'x' });
+  assert.equal(aplicarDocumento(b, carrera), 'degradado');
+  const fila = filas(b, 'SELECT persona_id, actualizado, nota FROM carreras WHERE uid = ?', carrera.clave)[0];
+  assert.equal(fila.persona_id, b.prepare('SELECT id FROM personas WHERE uid = ?').get(conservada).id);
+  assert.equal(fila.nota, 'linda');
+  assert.ok(fila.actualizado > carrera.actualizado, 'se re-estampa para subirla bajo la conservada');
+  assert.equal(docCarrera(b).datos.persona, conservada);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo = 'carrera'").length, 0);
+});
+
+test('un objetivo guardado como texto que no es un objeto llega con el mismo valor a todos los equipos', () => {
+  for (const objetivo of ['texto suelto', '"[1]"']) {
+    const a = conDatos();
+    a.prepare('UPDATE carreras SET objetivo = ?').run(objetivo);
+    const b = base();
+    copiar(a, b);
+    const c = base();
+    copiar(b, c);
+    assert.deepEqual(docCarrera(b), docCarrera(a), objetivo);
+    assert.deepEqual(docCarrera(c), docCarrera(a), objetivo);
+  }
+});
+
+test('una rutina muerta por el borrado de su persona deja lápida: la sesión de otra persona que la usa no queda esperando', () => {
+  const uidMuerta = 'ffffffff-0000-4000-8000-000000000000';
+  const uidRutina = 'aaaaaaaa-0000-4000-8000-000000000000';
+  const T = '2026-06-01T12:00:00.077Z';
+  const rutina = { tipo: 'rutina', clave: uidRutina, actualizado: '2026-06-01T12:00:00.067Z', borrado: false,
+    datos: { persona: uidMuerta, nombre: 'R', descripcion: '', dias_semana: '[]', dias: [] } };
+  const estados = [];
+  // Dos equipos: uno se entera del borrado antes de ver la rutina; el otro tenía la rutina y después se entera.
+  for (const tieneLaRutina of [false, true]) {
+    const db = base();
+    const viva = db.prepare('SELECT uid FROM personas').get().uid;
+    if (tieneLaRutina) {
+      db.prepare("INSERT INTO personas (uid, nombre, creada, actualizado) VALUES (?, 'M', 'x', '2026-06-01T12:00:00.000Z')").run(uidMuerta);
+      assert.equal(aplicarDocumento(db, rutina), 'aplicado');
+    }
+    aplicarDocumento(db, { tipo: 'persona', clave: uidMuerta, actualizado: T, borrado: true, datos: null });
+    // La versión de la nube de la rutina llega igual (es la más nueva que hay): está muerta.
+    aplicarDocumento(db, rutina);
+    assert.equal(filas(db, 'SELECT 1 FROM rutinas WHERE uid = ?', uidRutina).length, 0);
+    const sesion = { tipo: 'sesion', clave: 'bbbbbbbb-0000-4000-8000-000000000000', actualizado: '2026-06-01T12:00:00.081Z', borrado: false,
+      datos: { persona: viva, rutina: uidRutina, dia_posicion: null, fecha: '2026-07-01T10:00:00.000Z', estado: 'finalizada', ejercicios: [], series: [] } };
+    assert.equal(aplicarDocumento(db, sesion), 'degradado');
+    assert.equal(db.prepare('SELECT rutina_id FROM sesiones WHERE uid = ?').get(sesion.clave).rutina_id, null);
+    estados.push(filas(db, "SELECT tipo, clave, fecha FROM sync_borrados WHERE tipo = 'rutina'"));
+  }
+  // La lápida es la misma en todos los equipos: la marca del documento muerto.
+  assert.deepEqual(estados[0], [{ tipo: 'rutina', clave: uidRutina, fecha: rutina.actualizado }]);
+  assert.deepEqual(estados[1], estados[0]);
 });

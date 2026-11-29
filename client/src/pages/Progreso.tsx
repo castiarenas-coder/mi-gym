@@ -5,10 +5,12 @@ import { TabCalculadora } from './progreso/TabCalculadora'
 import { TabEjercicios } from './progreso/TabEjercicios'
 import { TabMedidas } from './progreso/TabMedidas'
 import { TabResumen } from './progreso/TabResumen'
+import { TabRunning } from './progreso/TabRunning'
 
 const TABS = [
   { id: 'resumen', texto: 'Resumen', Componente: TabResumen },
   { id: 'ejercicios', texto: 'Ejercicios', Componente: TabEjercicios },
+  { id: 'running', texto: 'Running', Componente: TabRunning },
   { id: 'medidas', texto: 'Medidas', Componente: TabMedidas },
   { id: 'calculadora', texto: 'Calculadora', Componente: TabCalculadora },
 ] as const
