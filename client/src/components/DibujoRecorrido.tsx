@@ -40,8 +40,12 @@ export function DibujoRecorrido({ tramos, titulo = 'Recorrido de la carrera' }: 
           <polyline key={i} points={t.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} className="recorrido__linea" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         ))}
         <circle cx={salida.x} cy={salida.y} r={6} className="recorrido__salida" />
-        <circle cx={llegada.x} cy={llegada.y} r={6} className="recorrido__llegada" />
+        <rect x={llegada.x - 6} y={llegada.y - 6} width={12} height={12} className="recorrido__llegada" />
       </svg>
+      <figcaption className="recorrido__leyenda">
+        <span><span className="recorrido__marca recorrido__marca--salida" aria-hidden />Salida</span>
+        <span><span className="recorrido__marca recorrido__marca--llegada" aria-hidden />Llegada</span>
+      </figcaption>
     </figure>
   )
 }

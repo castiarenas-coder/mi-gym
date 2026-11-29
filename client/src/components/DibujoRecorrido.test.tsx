@@ -8,6 +8,14 @@ describe('DibujoRecorrido', () => {
     expect(container.querySelectorAll('polyline')).toHaveLength(2)
   })
 
+  it('salida y llegada se distinguen sin color: círculo y cuadrado, con leyenda', () => {
+    const { container } = render(<DibujoRecorrido tramos={[[[-34.6, -58.4], [-34.61, -58.41]]]} />)
+    expect(container.querySelector('circle.recorrido__salida')).not.toBeNull()
+    expect(container.querySelector('rect.recorrido__llegada')).not.toBeNull()
+    expect(screen.getByText('Salida')).toBeInTheDocument()
+    expect(screen.getByText('Llegada')).toBeInTheDocument()
+  })
+
   it('sin puntos avisa que no hay recorrido', () => {
     render(<DibujoRecorrido tramos={[]} />)
     expect(screen.getByText('No hay recorrido para dibujar.')).toBeInTheDocument()

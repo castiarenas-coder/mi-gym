@@ -28,7 +28,7 @@ export interface Puente {
   pedirPermisos(): void
   abrirAjustes(): void
   abrirAjustesUbicacion(): void
-  iniciar(c: ConfigCarrera): 'ok' | 'sin_permiso' | 'sin_gps' | 'ya_hay_una'
+  iniciar(c: ConfigCarrera): 'ok' | 'sin_permiso' | 'sin_gps' | 'ya_hay_una' | 'error'
   pausar(): void
   reanudar(): void
   /** Id de la carrera guardada, o null si no había ninguna (p. ej. durante la cuenta regresiva). */
@@ -55,16 +55,36 @@ declare global {
 /** Evento de window con `detail` 'permisos' (volvió el diálogo) o 'listo' (el puente apareció tras cargar la página). */
 export const EVENTO_NATIVO = 'rumbo-nativo'
 
+const ESTADO_INACTIVO: EstadoNativo = {
+  fase: 'inactiva', id: null, cuenta: null, segundos: 0, distancia_m: 0, ritmo_actual_s_km: null, ritmo_promedio_s_km: null,
+  intervalo: null, progreso_objetivo: null, gps: 'buscando',
+}
+const SIN_DATOS: Disponibilidad = { gps: false, permiso: 'pendiente' }
+const RESPUESTAS_INICIAR = ['ok', 'sin_permiso', 'sin_gps', 'ya_hay_una']
+
+/** El puente a veces devuelve texto vacío o roto (p. ej. si el servicio todavía no arrancó): se toma como estado vacío, sin tirar. */
+function leerJson<T>(texto: string, vacio: T): T {
+  try {
+    const v: unknown = JSON.parse(texto)
+    return v !== null && typeof v === 'object' ? { ...vacio, ...(v as object) } : vacio
+  } catch {
+    return vacio
+  }
+}
+
 /** Lee el puente cada vez que se llama: en WebViews viejos aparece recién después de cargar la página. */
 export function puente(): Puente | null {
   const n = typeof window === 'undefined' ? undefined : window.RumboNativo
   if (!n) return null
   return {
-    disponible: () => JSON.parse(n.disponible()) as Disponibilidad,
+    disponible: () => leerJson(n.disponible(), SIN_DATOS),
     pedirPermisos: () => n.pedirPermisos(),
     abrirAjustes: () => n.abrirAjustes(),
     abrirAjustesUbicacion: () => n.abrirAjustesUbicacion(),
-    iniciar: c => n.iniciarCarrera(JSON.stringify(c)) as ReturnType<Puente['iniciar']>,
+    iniciar: c => {
+      const r = n.iniciarCarrera(JSON.stringify(c))
+      return RESPUESTAS_INICIAR.includes(r) ? (r as ReturnType<Puente['iniciar']>) : 'error'
+    },
     pausar: () => n.pausar(),
     reanudar: () => n.reanudar(),
     terminar: () => {
@@ -77,7 +97,7 @@ export function puente(): Puente | null {
         return null
       }
     },
-    estado: () => JSON.parse(n.estado()) as EstadoNativo,
+    estado: () => leerJson(n.estado(), ESTADO_INACTIVO),
   }
 }
 

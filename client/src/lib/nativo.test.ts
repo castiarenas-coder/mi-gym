@@ -34,6 +34,24 @@ describe('puente nativo', () => {
     expect(puente()!.terminar()).toBeNull()
   })
 
+  it('con texto vacío o roto, disponible() y estado() no tiran: dan un estado inactivo', () => {
+    window.RumboNativo = { disponible: () => '', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '' }
+    const p = puente()!
+    expect(p.estado().fase).toBe('inactiva')
+    expect(p.disponible()).toEqual({ gps: false, permiso: 'pendiente' })
+    window.RumboNativo = { ...window.RumboNativo, estado: () => '{roto', disponible: () => 'nada' }
+    expect(puente()!.estado().fase).toBe('inactiva')
+    expect(puente()!.disponible().gps).toBe(false)
+  })
+
+  it('iniciar() con un valor inesperado da error', () => {
+    const base = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '{}' }
+    window.RumboNativo = { ...base, iniciarCarrera: () => '' }
+    expect(puente()!.iniciar(config)).toBe('error')
+    window.RumboNativo = { ...base, iniciarCarrera: () => 'ya_hay_una' }
+    expect(puente()!.iniciar(config)).toBe('ya_hay_una')
+  })
+
   it('el evento nativo tiene nombre fijo', () => {
     expect(EVENTO_NATIVO).toBe('rumbo-nativo')
   })

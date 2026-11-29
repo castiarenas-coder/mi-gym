@@ -8,7 +8,8 @@ export function ritmo(sPorKm: number | null): string {
 
 /** '850 m' por debajo del kilómetro; desde ahí, kilómetros con dos decimales y coma ('2,35 km'). */
 export function distancia(m: number): string {
-  if (m < 1000) return `${Math.round(m)} m`
+  const redondo = Math.round(m)
+  if (redondo < 1000) return `${redondo} m`
   return `${(m / 1000).toFixed(2).replace('.', ',')} km`
 }
 
