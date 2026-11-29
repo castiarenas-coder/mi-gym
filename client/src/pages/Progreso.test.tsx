@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ResumenProgreso } from '../api/tipos'
+import type { ResumenCarreras, ResumenProgreso } from '../api/tipos'
 import { instalarApi, verApp } from '../test/utils'
 
 const semanas = Array.from({ length: 12 }, (_, i) => ({
@@ -23,6 +23,22 @@ const RESUMEN: ResumenProgreso = {
   sesion_activa: null,
 }
 
+const SEMANAS_CARRERA = Array.from({ length: 12 }, (_, i) => ({ inicio: `2026-09-${String(i + 1).padStart(2, '0')}`, distancia_m: 0, carreras: 0 }))
+SEMANAS_CARRERA[10] = { inicio: '2026-11-16', distancia_m: 8200, carreras: 2 }
+SEMANAS_CARRERA[11] = { inicio: '2026-11-23', distancia_m: 5300, carreras: 1 }
+
+const CARRERAS: ResumenCarreras = {
+  semanas: SEMANAS_CARRERA,
+  esta_semana: { distancia_m: 5300, carreras: 1 },
+  total: 3,
+  records: {
+    mejor_5k: { segundos: 1450, carrera_id: 3, inicio: '2026-11-24T10:00:00.000Z' },
+    mejor_10k: null,
+    mas_larga: { distancia_m: 5300, carrera_id: 3, inicio: '2026-11-24T10:00:00.000Z' },
+  },
+}
+const CARRERAS_VACIO: ResumenCarreras = { semanas: SEMANAS_CARRERA.map(s => ({ ...s, distancia_m: 0, carreras: 0 })), esta_semana: { distancia_m: 0, carreras: 0 }, total: 0, records: { mejor_5k: null, mejor_10k: null, mas_larga: null } }
+
 const HISTORIAL = {
   ejercicio_id: 'Bench', total_sesiones: 2,
   sesiones: [
@@ -40,13 +56,14 @@ const PERFIL_LLENO = {
   calculos: { imc: 24.4, categoria_imc: 'Peso normal', bmr: 1770, tdee: 2744, kcal_objetivo: 2195, macros: { proteina_g: 158, grasa_g: 61, carbohidratos_g: 254 } },
 }
 
-interface Opciones { resumen?: ResumenProgreso; medidas?: object[]; perfil?: typeof PERFIL_VACIO | typeof PERFIL_LLENO }
+interface Opciones { resumen?: ResumenProgreso; carreras?: ResumenCarreras; medidas?: object[]; perfil?: typeof PERFIL_VACIO | typeof PERFIL_LLENO }
 
-function api({ resumen = RESUMEN, medidas = [], perfil = PERFIL_VACIO }: Opciones = {}) {
+function api({ resumen = RESUMEN, carreras = CARRERAS, medidas = [], perfil = PERFIL_VACIO }: Opciones = {}) {
   const lista = [...medidas]
   return instalarApi((metodo, url, body) => {
     const p = url.pathname
     if (p === '/api/progreso/resumen') return resumen
+    if (p === '/api/carreras/resumen') return carreras
     if (p === '/api/ejercicios/Bench/historial') return HISTORIAL
     if (p === '/api/ejercicios/Squat/historial') return { ...HISTORIAL, ejercicio_id: 'Squat', sesiones: [], total_sesiones: 0, mejor_peso: null, mejor_e1rm: null }
     if (p === '/api/medidas' && metodo === 'GET') return lista
@@ -59,12 +76,12 @@ function api({ resumen = RESUMEN, medidas = [], perfil = PERFIL_VACIO }: Opcione
 }
 
 describe('Progreso: pestañas', () => {
-  it('muestra las cuatro pestañas y el acceso al historial', async () => {
+  it('muestra las cinco pestañas y el acceso al historial', async () => {
     api()
     verApp('/progreso')
     expect(await screen.findByRole('heading', { name: 'Progreso' })).toBeInTheDocument()
     const tabs = screen.getByRole('tablist', { name: 'Secciones de progreso' })
-    for (const n of ['Resumen', 'Ejercicios', 'Medidas', 'Calculadora']) expect(within(tabs).getByRole('tab', { name: n })).toBeInTheDocument()
+    for (const n of ['Resumen', 'Ejercicios', 'Running', 'Medidas', 'Calculadora']) expect(within(tabs).getByRole('tab', { name: n })).toBeInTheDocument()
     expect(within(tabs).getByRole('tab', { name: 'Resumen' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('link', { name: /Ver historial/ })).toHaveAttribute('href', '/historial')
   })
@@ -121,6 +138,28 @@ describe('Progreso: Ejercicios', () => {
     api({ resumen: { ...RESUMEN, records: [] } })
     verApp('/progreso?tab=ejercicios')
     expect(await screen.findByText(/Cuando registres entrenamientos/)).toBeInTheDocument()
+  })
+})
+
+describe('Progreso: Running', () => {
+  it('Running muestra km por semana y récords', async () => {
+    api()
+    verApp('/progreso?tab=running')
+    expect(await screen.findByRole('img', { name: /Kilómetros por semana/ })).toBeInTheDocument()
+    expect(screen.getByText('Km esta semana').nextElementSibling).toHaveTextContent('5,3 km')
+    expect(screen.getByText('Total de carreras').nextElementSibling).toHaveTextContent('3')
+    const mejor = screen.getByText('Mejor 5 km').nextElementSibling!
+    expect(mejor).toHaveTextContent('24:10')
+    expect(within(mejor as HTMLElement).getByRole('link')).toHaveAttribute('href', '/correr/3')
+    expect(screen.getByText('Mejor 10 km').nextElementSibling).toHaveTextContent('–')
+    expect(screen.getByText('Carrera más larga').nextElementSibling).toHaveTextContent('5,30 km')
+  })
+
+  it('Running sin carreras invita a correr', async () => {
+    api({ carreras: CARRERAS_VACIO })
+    verApp('/progreso?tab=running')
+    expect(await screen.findByText('Todavía no registraste carreras.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ir a Correr' })).toHaveAttribute('href', '/correr')
   })
 })
 
