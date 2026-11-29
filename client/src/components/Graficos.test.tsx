@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraficoBarras } from './GraficoBarras'
 import { GraficoLinea } from './GraficoLinea'
+import { ritmo } from '../lib/ritmo'
 
 const puntos = [
   { fecha: '2026-11-01', valor: 80 },
@@ -56,5 +57,11 @@ describe('GraficoBarras', () => {
   it('sin datos o todo en cero explica que falta información', () => {
     render(<GraficoBarras titulo="Volumen" datos={datos.map(d => ({ ...d, valor: 0 }))} vacio="Todavía no hay entrenamientos." />)
     expect(screen.getByText('Todavía no hay entrenamientos.')).toBeInTheDocument()
+  })
+
+  it('GraficoBarras usa el formato y la unidad dados', () => {
+    render(<GraficoBarras titulo="Ritmo por kilómetro" datos={datos} formato={ritmo} unidad="kilómetros" />)
+    expect(screen.getByRole('img', { name: /3 kilómetros$/ })).toBeInTheDocument()
+    expect(screen.getAllByText(/\/km/).length).toBeGreaterThan(0)
   })
 })

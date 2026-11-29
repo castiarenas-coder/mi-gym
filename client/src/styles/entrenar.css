@@ -158,6 +158,11 @@
 .grafico__tooltip strong { color: var(--acento); font-size: 1rem; }
 .grafico--vacio { display: grid; gap: 8px; }
 .grafico__unico { margin: 0; text-align: center; }
+.recorrido { margin: 0; }
+.recorrido__svg { width: 100%; height: auto; display: block; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-s); }
+.recorrido__linea { stroke: var(--acento); stroke-width: 4; }
+.recorrido__salida { fill: var(--ok); stroke: var(--fondo); stroke-width: 2; }
+.recorrido__llegada { fill: var(--peligro); stroke: var(--fondo); stroke-width: 2; }
 
 @media (prefers-reduced-motion: reduce) {
   .descanso--fin { animation: none; }
