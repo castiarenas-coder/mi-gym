@@ -148,6 +148,8 @@ describe('Progreso: Running', () => {
     expect(await screen.findByRole('img', { name: /Kilómetros por semana/ })).toBeInTheDocument()
     expect(screen.getByText('Km esta semana').nextElementSibling).toHaveTextContent('5,3 km')
     expect(screen.getByText('Total de carreras').nextElementSibling).toHaveTextContent('3')
+    // dos datos: grilla de dos columnas también en PC (sin columnas vacías)
+    expect(screen.getByText('Km esta semana').closest('dl')).toHaveClass('estadisticas--dos')
     const mejor = screen.getByText('Mejor 5 km').nextElementSibling!
     expect(mejor).toHaveTextContent('24:10')
     expect(within(mejor as HTMLElement).getByRole('link')).toHaveAttribute('href', '/correr/3')

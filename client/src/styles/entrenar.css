@@ -12,6 +12,8 @@
 .estadisticas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
 .estadisticas--grandes { grid-template-columns: repeat(2, 1fr); }
 @media (min-width: 700px) { .estadisticas--grandes { grid-template-columns: repeat(4, 1fr); } }
+/* Solo dos datos: siguen en dos columnas en PC (sin columnas vacías). Va después de la media query. */
+.estadisticas--grandes.estadisticas--dos { grid-template-columns: repeat(2, 1fr); }
 .estadistica { display: grid; align-content: start; gap: 4px; padding: 14px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-m); }
 .estadistica dt { color: var(--texto-suave); font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .estadistica dd { margin: 0; font-family: var(--fuente-titulo); font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }

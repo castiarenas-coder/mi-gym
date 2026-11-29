@@ -38,7 +38,7 @@ export function TabRunning() {
   return (
     <>
       <section aria-label="Tu semana corriendo">
-        <dl className="estadisticas estadisticas--grandes">
+        <dl className="estadisticas estadisticas--grandes estadisticas--dos">
           <div className="estadistica"><dt>Km esta semana</dt><dd className="numero">{km(r.esta_semana.distancia_m)} km</dd></div>
           <div className="estadistica"><dt>Total de carreras</dt><dd className="numero">{r.total}</dd></div>
         </dl>
