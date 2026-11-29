@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Pause, Play, Square } from 'lucide-react'
 import { useImportarCarreras } from '../../api/carreras'
 import { ConfirmarDialogo } from '../../components/ConfirmarDialogo'
+import { usePersonaActiva } from '../../app/PersonaContext'
+import { personaDeLaCarrera } from '../../lib/carreraPersona'
 import { reloj } from '../../lib/formato'
 import { puente, usePuente, type EstadoNativo } from '../../lib/nativo'
 import { distancia, ritmo } from '../../lib/ritmo'
@@ -16,6 +18,8 @@ export function CarreraEnCurso() {
   const pu = usePuente()
   const navigate = useNavigate()
   const importar = useImportarCarreras()
+  const { persona, personas } = usePersonaActiva()
+  const [guardando, setGuardando] = useState(false)
   const [est, setEst] = useState<EstadoNativo | null>(() => puente()?.estado() ?? null)
   const [confirmando, setConfirmando] = useState(false)
   const finalizando = useRef(false)
@@ -40,12 +44,15 @@ export function CarreraEnCurso() {
     if (finalizando.current) return
     finalizando.current = true
     setConfirmando(false)
-    const volver = (aviso?: 'descartada' | 'no_guardada') => navigate('/correr', { replace: true, state: aviso ? { aviso } : undefined })
+    setGuardando(true)
+    const volver = (aviso?: 'descartada' | 'no_guardada' | 'otra_persona', nombre?: string) => navigate('/correr', { replace: true, state: aviso ? { aviso, nombre } : undefined })
     if (!uid) { volver(); return }
     importar.mutate(undefined, {
       onSuccess: r => {
         const hecha = r.importadas.find(x => x.uid === uid)
-        if (hecha) navigate(`/correr/${hecha.id}`, { replace: true })
+        const dueña = personaDeLaCarrera()
+        if (hecha && dueña !== null && dueña !== persona.id) volver('otra_persona', personas.find(p => p.id === dueña)?.nombre)
+        else if (hecha) navigate(`/correr/${hecha.id}`, { replace: true })
         else volver(r.descartadas.includes(uid) ? 'descartada' : 'no_guardada')
       },
       onError: () => volver('no_guardada'),
@@ -88,6 +95,12 @@ export function CarreraEnCurso() {
 
   return (
     <div className="pagina en-curso">
+      {guardando && (
+        <div className="aviso aviso--suave" role="status">
+          <p className="correr__texto">Guardando la carrera… Si tarda, podés volver a Correr: la carrera queda en tu celular y se guarda sola la próxima vez que abras Correr.</p>
+          <Link to="/correr" replace className="boton boton--secundario">Volver a Correr</Link>
+        </div>
+      )}
       {est.gps === 'buscando' && <p className="aviso aviso--suave" role="status">Buscando señal de GPS…</p>}
       {est.fase === 'pausada' && <p className="en-curso__pausa" role="status">En pausa</p>}
 
@@ -123,9 +136,9 @@ export function CarreraEnCurso() {
 
       <div className="en-curso__botones">
         {est.fase === 'pausada'
-          ? <button type="button" className="boton boton--principal boton--grande" onClick={() => accion('reanudar')}><Play size={22} aria-hidden /> Reanudar</button>
-          : <button type="button" className="boton boton--secundario boton--grande" onClick={() => accion('pausar')}><Pause size={22} aria-hidden /> Pausa</button>}
-        <button type="button" className="boton boton--peligro boton--grande" onClick={() => setConfirmando(true)}><Square size={22} aria-hidden /> Terminar</button>
+          ? <button type="button" className="boton boton--principal boton--grande" disabled={guardando} onClick={() => accion('reanudar')}><Play size={22} aria-hidden /> Reanudar</button>
+          : <button type="button" className="boton boton--secundario boton--grande" disabled={guardando} onClick={() => accion('pausar')}><Pause size={22} aria-hidden /> Pausa</button>}
+        <button type="button" className="boton boton--peligro boton--grande" disabled={guardando} onClick={() => setConfirmando(true)}><Square size={22} aria-hidden /> Terminar</button>
       </div>
 
       {confirmando && (

@@ -4,6 +4,8 @@ import { History } from 'lucide-react'
 import { useCarreras, useImportarCarreras, useIniciarCarrera, usePlanes, useResumenCarreras, type PedidoCarrera } from '../api/carreras'
 import type { ModoCarrera, ObjetivoCarrera, PlanCarrera } from '../api/tipos'
 import { CabeceraPagina } from '../components/ui/CabeceraPagina'
+import { usePersonaActiva } from '../app/PersonaContext'
+import { guardarPersonaCarrera } from '../lib/carreraPersona'
 import { EVENTO_NATIVO, puente, usePuente, type Puente } from '../lib/nativo'
 import { distancia } from '../lib/ritmo'
 import { FilaCarrera } from './correr/HistorialCarreras'
@@ -45,6 +47,7 @@ export function Correr() {
   const navigate = useNavigate()
   const ubicacion = useLocation()
   const pu = usePuente()
+  const { persona } = usePersonaActiva()
   const resumen = useResumenCarreras()
   const ultimas = useCarreras(3)
   const planes = usePlanes()
@@ -59,8 +62,9 @@ export function Correr() {
   const [explicando, setExplicando] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [vuelta, setVuelta] = useState<string | null>(() => {
-    const a = (ubicacion.state as { aviso?: string } | null)?.aviso
-    return a ? MENSAJES_VUELTA[a] ?? null : null
+    const e = ubicacion.state as { aviso?: string; nombre?: string } | null
+    if (e?.aviso === 'otra_persona') return e.nombre ? `La carrera quedó guardada en ${e.nombre}.` : 'La carrera quedó guardada en otra persona.'
+    return e?.aviso ? MENSAJES_VUELTA[e.aviso] ?? null : null
   })
   const esperandoPermiso = useRef(false)
   const importado = useRef(false)
@@ -96,6 +100,7 @@ export function Correr() {
     if (!ped) return
     iniciar.mutate(ped, {
       onSuccess: cfg => {
+        guardarPersonaCarrera(persona.id)
         const r = p.iniciar(cfg)
         if (r === 'ok' || r === 'ya_hay_una') navigate('/correr/en-curso')
         else if (r === 'sin_gps') setAviso('gps')
@@ -121,8 +126,8 @@ export function Correr() {
 
   // Vuelve el diálogo de permisos de Android: se vuelve a evaluar solo si lo estábamos esperando.
   useEffect(() => {
-    const alVolver = () => {
-      if (!esperandoPermiso.current) return
+    const alVolver = (ev: Event) => {
+      if ((ev as CustomEvent).detail !== 'permisos' || !esperandoPermiso.current) return
       esperandoPermiso.current = false
       const p = puente()
       if (p) arrancarRef.current(p)

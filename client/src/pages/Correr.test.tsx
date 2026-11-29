@@ -85,6 +85,19 @@ describe('Correr', () => {
     expect(await screen.findByText('Preparate')).toBeInTheDocument()
   })
 
+  it('un evento listo no reabre la explicación del permiso', async () => {
+    const { llamadas } = api()
+    const p = instalarPuente({ disponible: { permiso: 'pendiente' } })
+    const u = userEvent.setup()
+    verApp('/correr')
+    await u.click(await screen.findByRole('button', { name: 'Empezar' }))
+    await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Continuar' }))
+    act(() => { window.dispatchEvent(new CustomEvent(EVENTO_NATIVO, { detail: 'listo' })) })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(llamadasA(llamadas, 'POST', '/api/carreras/iniciar')).toHaveLength(0)
+    expect(p.pedirPermisos).toHaveBeenCalledTimes(1)
+  })
+
   it('sin ubicación precisa no empieza y ofrece los ajustes', async () => {
     const { llamadas } = api()
     const p = instalarPuente({ disponible: { permiso: 'aproximada' } })

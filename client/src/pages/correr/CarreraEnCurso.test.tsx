@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { instalarApi, verApp } from '../../test/utils'
+import { vi } from 'vitest'
+import { instalarApi, PERSONA_ANA, PERSONA_YO, verApp } from '../../test/utils'
 import { instalarPuente } from '../../test/puente'
 
 const DETALLE = {
@@ -10,6 +11,7 @@ const DETALLE = {
 
 function api(importar: unknown) {
   return instalarApi((metodo, url) => {
+    if (url.pathname === '/api/personas') return [PERSONA_YO, PERSONA_ANA]
     if (url.pathname === '/api/carreras/importar' && metodo === 'POST') return importar
     if (url.pathname === '/api/carreras/7') return DETALLE
     if (url.pathname === '/api/carreras/resumen') return { semanas: [], esta_semana: { distancia_m: 0, carreras: 0 }, total: 0, records: { mejor_5k: null, mejor_10k: null, mas_larga: null } }
@@ -21,7 +23,8 @@ function api(importar: unknown) {
 
 const CORRIENDO = { fase: 'corriendo' as const, id: 'u1', segundos: 760, distancia_m: 2300, ritmo_actual_s_km: 330, ritmo_promedio_s_km: 350 }
 
-afterEach(() => { delete window.RumboNativo })
+beforeEach(() => { localStorage.setItem('mi-gym.persona', '1') })
+afterEach(() => { delete window.RumboNativo; localStorage.clear() })
 
 async function terminarConfirmando(u: ReturnType<typeof userEvent.setup>) {
   await u.click(await screen.findByRole('button', { name: 'Terminar' }))
@@ -98,5 +101,30 @@ describe('CarreraEnCurso', () => {
     instalarPuente()
     verApp('/correr/en-curso')
     expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
+  })
+
+  it('mientras se guarda muestra Guardando, bloquea los botones y deja volver', async () => {
+    const { fetch } = api({ importadas: [], descartadas: [] })
+    vi.stubGlobal('fetch', (e: RequestInfo | URL, i?: RequestInit) => (String(e).includes('/importar') ? new Promise<Response>(() => {}) : fetch(e, i)))
+    instalarPuente({ estado: CORRIENDO, terminar: JSON.stringify({ id: 'u1' }) })
+    const u = userEvent.setup()
+    verApp('/correr/en-curso')
+    await terminarConfirmando(u)
+    expect(await screen.findByText(/Guardando/)).toBeInTheDocument()
+    expect(screen.getByText(/se guarda sola la próxima vez que abras Correr/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pausa' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Terminar' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Volver a Correr' })).toBeInTheDocument()
+  })
+
+  it('si cambió la persona, no abre el resumen y avisa en quién quedó', async () => {
+    const { llamadas } = api({ importadas: [{ uid: 'u1', id: 7 }], descartadas: [] })
+    localStorage.setItem('rumbo.carrera.persona', '2')
+    instalarPuente({ estado: CORRIENDO, terminar: JSON.stringify({ id: 'u1' }) })
+    const u = userEvent.setup()
+    verApp('/correr/en-curso')
+    await terminarConfirmando(u)
+    expect(await screen.findByText('La carrera quedó guardada en Ana.')).toBeInTheDocument()
+    expect(llamadas.some(l => l.ruta === '/api/carreras/7')).toBe(false)
   })
 })
