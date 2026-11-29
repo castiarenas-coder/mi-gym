@@ -129,8 +129,9 @@ class ServicioCarrera : Service() {
             ACCION_PAUSA -> pausar()
             ACCION_REANUDAR -> reanudar()
             ACCION_TERMINAR -> terminar()
-            else -> if (synchronized(lock) { sesion } == null) detener()
         }
+        // Sin carrera no hay nada que hacer (por ejemplo, una acción vieja de la notificación): el servicio no queda vivo.
+        if (intent?.action != ACCION_INICIAR && synchronized(lock) { sesion } == null) detener()
         // Si Android mata el proceso no se relanza: el archivo `en-curso-` queda y el servidor lo trae como huérfana.
         return START_NOT_STICKY
     }
@@ -160,7 +161,9 @@ class ServicioCarrera : Service() {
                     startForeground(ID_NOTIFICACION, notificacion())
                 }
                 enPrimerPlano = true
+                inicioPendiente = false
             } catch (e: Exception) {
+                inicioPendiente = false
                 Log.e(TAG, "No se pudo pasar a primer plano: ${e.message}")
                 cancelar(s)
                 return
@@ -199,7 +202,7 @@ class ServicioCarrera : Service() {
     private fun cuentaRegresiva(s: Sesion, n: Int) {
         val sigue = synchronized(lock) {
             if (sesion !== s || s.fase != FASE_CUENTA) return@synchronized false
-            s.cuenta = n
+            if (n > 0) s.cuenta = n
             true
         }
         if (!sigue) return
@@ -305,6 +308,20 @@ class ServicioCarrera : Service() {
     /** Suelta GPS, wake lock y relojes y saca el servicio de primer plano. Hilo principal. */
     private fun detener() {
         liberar()
+        // Android 8/9 mata la app si un servicio pedido con startForegroundService se detiene sin haber llamado a
+        // startForeground (por ejemplo, Terminar durante la cuenta antes de que llegue ACCION_INICIAR).
+        if (!enPrimerPlano && inicioPendiente) {
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    startForeground(ID_NOTIFICACION, notificacion(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+                } else {
+                    startForeground(ID_NOTIFICACION, notificacion())
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "startForeground antes de detener: ${e.message}")
+            }
+            inicioPendiente = false
+        }
         enPrimerPlano = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -443,6 +460,10 @@ class ServicioCarrera : Service() {
         @Volatile
         private var servicio: ServicioCarrera? = null
 
+        // Se pidió startForegroundService y el servicio todavía no llamó a startForeground.
+        @Volatile
+        private var inicioPendiente = false
+
         /** Arranca una carrera (los permisos y el GPS ya los revisó el puente): "ok" | "ya_hay_una" | "sin_permiso". */
         fun iniciar(ctx: Context, config: ConfigCarrera): String {
             synchronized(lock) {
@@ -453,9 +474,11 @@ class ServicioCarrera : Service() {
             }
             val intent = Intent(ctx, ServicioCarrera::class.java).setAction(ACCION_INICIAR)
             return try {
+                inicioPendiente = Build.VERSION.SDK_INT >= 26
                 if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
                 "ok"
             } catch (e: Exception) {
+                inicioPendiente = false
                 // Android no dejó arrancar el servicio en primer plano (por ejemplo, permiso revocado recién).
                 Log.e(TAG, "No se pudo iniciar el servicio: ${e.message}")
                 synchronized(lock) { sesion = null }
@@ -502,8 +525,9 @@ class ServicioCarrera : Service() {
         fun terminar(): String {
             val t = System.currentTimeMillis()
             val id = synchronized(lock) {
-                val s = sesion ?: return ""
+                val s = sesion
                 sesion = null
+                if (s == null) return@synchronized null
                 val a = s.archivo
                 if (s.fase == FASE_CUENTA || a == null) {
                     null

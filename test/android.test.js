@@ -140,10 +140,25 @@ test('el servicio no se reinicia solo y escribe en datos/carreras', () => {
   for (const s of ['"datos/carreras"', '"en-curso-', '"carrera-']) assert.ok(archivo.includes(s), s);
 });
 
-test('MainActivity expone el puente RumboNativo antes de cargar la app', () => {
+test('MainActivity expone el puente RumboNativo solo al origen de la app y antes de cargarla', () => {
   const main = leerKt('MainActivity.kt');
   const puente = main.search(/addJavascriptInterface\(\s*PuenteCarrera\(/);
-  assert.ok(puente >= 0, 'falta addJavascriptInterface(PuenteCarrera(...), "RumboNativo")');
-  assert.match(main, /addJavascriptInterface\(\s*PuenteCarrera\([^)]*\)\s*,\s*"RumboNativo"\s*\)/);
-  assert.ok(puente < main.search(/\.loadUrl\(/), 'addJavascriptInterface tiene que ir antes de loadUrl');
+  assert.ok(puente >= 0, 'falta addJavascriptInterface(PuenteCarrera(...), ...)');
+  // El objeto crudo (visible en todos los frames, también los iframes de YouTube) exige la clave;
+  // window.RumboNativo lo arma un script de inicio de documento que solo corre en el origen de la app.
+  assert.match(main, /addJavascriptInterface\(\s*PuenteCarrera\([^)]*\)[^,;]*,\s*"RumboNativoPuente"\s*\)/);
+  assert.doesNotMatch(main, /addJavascriptInterface\([^;]*"RumboNativo"\s*\)/);
+  const inicio = main.search(/addDocumentStartJavaScript\(/);
+  assert.ok(inicio >= 0, 'falta WebViewCompat.addDocumentStartJavaScript');
+  assert.match(main, /setOf\(\s*"http:\/\/127\.0\.0\.1:\$\{NodeRunner\.port\}"\s*\)/);
+  const carga = main.search(/\.loadUrl\(/);
+  assert.ok(puente < carga && inicio < carga, 'el puente y el script tienen que ir antes de loadUrl');
+});
+
+test('PuenteCarrera exige la clave en cada método y no tira excepciones al JS', () => {
+  const kt = leerKt('PuenteCarrera.kt');
+  const metodos = kt.match(/@JavascriptInterface\s+fun\s+\w+\([^)]*\)/g) ?? [];
+  assert.equal(metodos.length, 9);
+  for (const m of metodos) assert.match(m, /\(\s*clave:\s*String\?/, m);
+  assert.doesNotMatch(kt, /\bthrow\b/);
 });

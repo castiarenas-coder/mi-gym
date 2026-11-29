@@ -123,4 +123,6 @@ kotlin {
 
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
+    // Script de inicio de documento limitado al origen de la app (puente RumboNativo).
+    implementation("androidx.webkit:webkit:1.12.1")
 }
