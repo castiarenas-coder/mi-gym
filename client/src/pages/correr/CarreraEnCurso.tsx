@@ -97,7 +97,7 @@ export function CarreraEnCurso() {
     <div className="pagina en-curso">
       {guardando && (
         <div className="aviso aviso--suave" role="status">
-          <p className="correr__texto">Guardando la carrera… Si tarda, podés volver a Correr: la carrera queda en tu celular y se guarda sola la próxima vez que abras Correr.</p>
+          <p className="correr__texto">Guardando la carrera… Si tarda, podés volver a Correr: la carrera queda guardada en el celular y aparece la próxima vez que abras la app.</p>
           <Link to="/correr" replace className="boton boton--secundario">Volver a Correr</Link>
         </div>
       )}

@@ -21,7 +21,7 @@ const TIEMPOS = [{ texto: '20 min', valor: 1200 }, { texto: '30 min', valor: 180
 type Aviso = 'gps' | 'ubicacion' | 'error'
 const MENSAJES_VUELTA: Record<string, string> = {
   descartada: 'La carrera fue muy corta o no hubo señal de GPS, así que no se guardó.',
-  no_guardada: 'No pudimos guardar la carrera ahora. Queda en tu celular y se guarda sola la próxima vez que abras Correr.',
+  no_guardada: 'No pudimos guardar la carrera ahora. Quedó guardada en el celular; aparece la próxima vez que abras la app.',
 }
 
 function diaQueSigue(plan: PlanCarrera) {

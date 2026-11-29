@@ -87,6 +87,8 @@ describe('CarreraEnCurso', () => {
     verApp('/correr/en-curso')
     await terminarConfirmando(u)
     expect(await screen.findByText(/No pudimos guardar la carrera/)).toBeInTheDocument()
+    expect(screen.getByText(/Quedó guardada en el celular; aparece la próxima vez que abras la app./)).toBeInTheDocument()
+    expect(screen.queryByText(/se guarda sola/)).not.toBeInTheDocument()
   })
 
   it('una carrera terminada desde la notificación se importa igual', async () => {
@@ -111,7 +113,8 @@ describe('CarreraEnCurso', () => {
     verApp('/correr/en-curso')
     await terminarConfirmando(u)
     expect(await screen.findByText(/Guardando/)).toBeInTheDocument()
-    expect(screen.getByText(/se guarda sola la próxima vez que abras Correr/)).toBeInTheDocument()
+    expect(screen.getByText(/aparece la próxima vez que abras la app/)).toBeInTheDocument()
+    expect(screen.queryByText(/se guarda sola/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pausa' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Terminar' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Volver a Correr' })).toBeInTheDocument()
