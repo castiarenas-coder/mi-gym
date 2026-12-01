@@ -36,7 +36,8 @@ export function crearClasesRumbo({ db, cliente, ahora = () => new Date() }) {
     async leer({ refrescar = false } = {}) {
       if (!cliente) return { categorias: [], sin_conexion: false };
       const foto = leerFoto(db);
-      const vigente = foto && Number.isFinite(Date.parse(foto.fecha)) && +ahora() - Date.parse(foto.fecha) <= VIGENCIA_MS;
+      const edad = foto ? +ahora() - Date.parse(foto.fecha) : NaN;
+      const vigente = edad >= 0 && edad <= VIGENCIA_MS; // fecha futura (reloj atrasado) o ilegible: se refresca
       if (foto && vigente && !refrescar && !invalida) return { categorias: foto.categorias, sin_conexion: false };
       try {
         const categorias = (await cliente.clasesPublicas()).map(aCategoria).sort(porOrden);

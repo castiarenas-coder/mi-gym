@@ -433,12 +433,19 @@ test('clasesPublicas: un corte es sin_red y una respuesta que no es lista da []'
   assert.deepEqual(await rara.cliente.clasesPublicas(), []);
 });
 
-test('clasesPublicas: usa un timeout de 5 s', async () => {
-  const { cliente, llamadas } = crear({ rutas: () => resp(200, []) });
-  const antes = Date.now();
-  await cliente.clasesPublicas();
-  assert.ok(llamadas[0].signal instanceof AbortSignal);
-  assert.ok(Date.now() - antes < 1000);
+test('clasesPublicas: corta exactamente a los 5000 ms (timeoutMs general de 30 s no influye)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const colgada = (url, init) => new Promise((_, rechazar) => { init.signal.addEventListener('abort', () => rechazar(init.signal.reason)); });
+  const { cliente } = crear({ rutas: colgada });
+  let resultado = 'pendiente';
+  const p = cliente.clasesPublicas().then(() => { resultado = 'ok'; }, (e) => { resultado = e.codigo; });
+  await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(4999);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(resultado, 'pendiente');
+  t.mock.timers.tick(1);
+  await p;
+  assert.equal(resultado, 'sin_red');
 });
 
 test('escribirClases: manda metodo, ?id=eq.X, token y Prefer return=representation', async () => {

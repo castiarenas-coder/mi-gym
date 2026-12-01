@@ -119,3 +119,11 @@ test('aplicarCandado con plan pro o admin desbloquea', async () => {
   guardar(admin, 'admin', '1');
   assert.equal(aplicarCandado(await categorias(), { db: admin })[1].bloqueada, false);
 });
+
+test('una foto con fecha futura se considera vencida', async () => {
+  const { db, rumbo, pedidos } = montar();
+  guardar(db, 'clases_rumbo', JSON.stringify({ fecha: new Date(1_000_000 + 60 * MIN).toISOString(), categorias: [] }));
+  const r = await rumbo.leer();
+  assert.equal(pedidos(), 1);
+  assert.equal(r.categorias.length, 2);
+});
