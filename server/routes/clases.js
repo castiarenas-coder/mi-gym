@@ -59,13 +59,17 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
     for (const f of clases) (destinos.get(f.categoria_ref) ?? sueltas).push(vistaClasePropia(f));
 
     const vista = [
-      ...rumbo.map(c => ({
-        ref: `rumbo:${c.id}`, origen: 'rumbo', id: c.id, nombre: c.nombre, pro: c.pro, bloqueada: c.bloqueada, cantidad: c.cantidad,
-        clases: [
+      ...rumbo.map((c) => {
+        const lista = [
           ...c.videos.map(v => ({ origen: 'rumbo', id: v.id, titulo: v.titulo, youtube_id: v.youtube_id, minutos: v.minutos })),
           ...(destinos.get(`rumbo:${c.id}`) ?? []),
-        ],
-      })),
+        ];
+        // Bloqueada: el total de Rumbo; si no, las clases que realmente se devuelven (Rumbo + propias).
+        return {
+          ref: `rumbo:${c.id}`, origen: 'rumbo', id: c.id, nombre: c.nombre, pro: c.pro, bloqueada: c.bloqueada,
+          cantidad: c.bloqueada ? c.cantidad : lista.length, clases: lista,
+        };
+      }),
       ...propias.map(c => {
         const lista = destinos.get(`propia:${c.uid}`);
         return { ref: `propia:${c.uid}`, origen: 'propia', id: c.uid, nombre: c.nombre, pro: false, bloqueada: false, cantidad: lista.length, clases: lista };
@@ -194,6 +198,7 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
   }
 
   const idNube = (req, res) => {
+    if (!esAdmin(db) || !cliente) { falla(res, 403, MENSAJE_ADMIN); return null; }
     if (ID_NUBE.test(req.params.id)) return req.params.id;
     falla(res, 404, 'No existe');
     return null;

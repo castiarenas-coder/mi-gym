@@ -62,7 +62,7 @@ test('GET arma Rumbo + propias + Mis clases en orden', async () => {
   assert.deepEqual(cats.map(c => c.ref), [`rumbo:${UUID_A}`, `rumbo:${UUID_B}`, `propia:${propia}`]);
   assert.deepEqual(cats[0].clases.map(c => [c.origen, c.titulo]), [['rumbo', 'Yoga A'], ['rumbo', 'Yoga B'], ['propia', 'Extra yoga']]);
   assert.equal(cats[0].origen, 'rumbo');
-  assert.equal(cats[0].cantidad, 2);
+  assert.equal(cats[0].cantidad, 3);
   assert.equal(cats[1].bloqueada, true);
   assert.deepEqual(cats[1].clases, []);
   assert.equal(cats[1].cantidad, 1);
