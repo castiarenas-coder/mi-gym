@@ -11,7 +11,8 @@ import { crearRemotoEnMemoria } from './helpers-remoto.js';
 const corteDb = (db) => db.prepare(`SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ','now'), COALESCE((SELECT MAX(a) FROM (
   SELECT MAX(actualizado) a FROM personas UNION ALL SELECT MAX(actualizado) FROM rutinas UNION ALL SELECT MAX(actualizado) FROM sesiones
   UNION ALL SELECT MAX(actualizado) FROM medidas UNION ALL SELECT MAX(actualizado) FROM perfil UNION ALL SELECT MAX(actualizado) FROM favoritos
-  UNION ALL SELECT MAX(actualizado) FROM carreras)), '')) t`).get().t;
+  UNION ALL SELECT MAX(actualizado) FROM carreras UNION ALL SELECT MAX(actualizado) FROM mis_clases_categorias
+  UNION ALL SELECT MAX(actualizado) FROM mis_clases)), '')) t`).get().t;
 const esperar = (ms = 5) => { const t = Date.now() + ms; while (Date.now() < t); };
 
 function base() {
@@ -822,4 +823,13 @@ test('ida y vuelta de clases con crearRemotoEnMemoria entre dos bases', async ()
   assert.deepEqual(clases(A), clases(B));
   assert.deepEqual(clases(A).map(c => c.titulo), ['Editada en B']);
   for (const db of [A, B]) assert.deepEqual(await sincronizar(db, remoto, {}), { subidos: 0, bajados: 0, enEspera: 0, rechazados: 0 });
+});
+
+test('una clase con youtube_id inválido se rechaza y no se guarda', () => {
+  const a = conClases();
+  const b = base();
+  copiar(a, b);
+  const d = docs(a, 'clase')[0];
+  assert.throws(() => aplicarDocumento(b, { ...d, datos: { ...d.datos, youtube_id: 'no valido' } }), /youtube_id/);
+  assert.equal(clases(b).length, 0);
 });

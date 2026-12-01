@@ -127,6 +127,15 @@ test('volver a migrar no falla ni duplica', () => {
   assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'carreras_%'").get().n, 5);
 });
 
+test('la migración 8 reinicia la bajada (una versión anterior pasó de largo las clases) y conserva ultimo_envio', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  migrar(db, MIGRACIONES.filter(m => m.version <= 7));
+  for (const k of ['cursor', 'eco', 'pendientes', 'rechazados', 'ultimo_envio']) db.prepare('INSERT INTO sync_estado (clave, valor) VALUES (?, ?)').run(k, 'x');
+  assert.equal(migrar(db), 8);
+  assert.deepEqual(db.prepare('SELECT clave FROM sync_estado').all().map(r => r.clave), ['ultimo_envio']);
+});
+
 test('la migración 7 reinicia la bajada y conserva ultimo_envio', () => {
   const db = baseV6();
   for (const k of ['cursor', 'eco', 'pendientes', 'rechazados', 'ultimo_envio']) db.prepare('INSERT INTO sync_estado (clave, valor) VALUES (?, ?)').run(k, 'x');

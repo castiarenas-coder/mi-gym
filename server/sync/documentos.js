@@ -381,6 +381,8 @@ const MANEJADORES = {
       const x = d.datos;
       const pid = personaOReviva(db, x.persona, d);
       if (typeof pid === 'string') return pid;
+      // Error determinístico de datos: el motor lo pone en cuarentena en vez de guardar un video que no se puede reproducir.
+      if (typeof x.youtube_id !== 'string' || !/^[A-Za-z0-9_-]{11}$/.test(x.youtube_id)) throw new Error('youtube_id inválido');
       let id = local?.id;
       const valores = [pid, x.categoria_ref, x.titulo, x.youtube_id, nulo(x.minutos), x.orden ?? 0];
       if (id) db.prepare('UPDATE mis_clases SET persona_id = ?, categoria_ref = ?, titulo = ?, youtube_id = ?, minutos = ?, orden = ? WHERE id = ?').run(...valores, id);

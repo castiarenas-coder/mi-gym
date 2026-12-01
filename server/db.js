@@ -524,6 +524,9 @@ export const MIGRACIONES = [
         INSERT OR REPLACE INTO sync_muertas (persona, fecha)
           SELECT clave, fecha FROM sync_borrados WHERE tipo = 'persona' AND clave = OLD.uid;
       END;
+
+      -- La versión anterior ignoró los 'clase' y 'clase_categoria' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
+      DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
     `,
   },
 ];
