@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Pencil, Trash2 } from 'lucide-react'
 import {
@@ -61,6 +61,14 @@ export function SeccionClases() {
     setError(null)
     guardarCat.mutate({ nombre }, { onSuccess: () => setNuevaCat(null), onError: e => setError(e.message) })
   }
+
+  const abierta = edicion !== null
+  useEffect(() => {
+    if (!abierta) return
+    const alTeclear = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { setEdicion(null); setError(null) } }
+    document.addEventListener('keydown', alTeclear)
+    return () => document.removeEventListener('keydown', alTeclear)
+  }, [abierta])
 
   const datos = clases.data
   return (
@@ -139,7 +147,7 @@ export function SeccionClases() {
               </label>
               {error && <p className="aviso aviso--error" role="alert">{error}</p>}
               <div className="acciones acciones--fin">
-                <button type="button" className="boton boton--secundario" onClick={() => setNuevaCat(null)}>Cancelar</button>
+                <button type="button" className="boton boton--secundario" onClick={() => { setNuevaCat(null); setError(null) }}>Cancelar</button>
                 <button type="submit" className="boton boton--principal" disabled={guardarCat.isPending}>Crear</button>
               </div>
             </form>

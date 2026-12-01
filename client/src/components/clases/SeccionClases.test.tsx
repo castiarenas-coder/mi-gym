@@ -148,4 +148,25 @@ describe('SeccionClases', () => {
     montar({ ...BASE, admin: true })
     expect(await screen.findByRole('link', { name: 'Editar clases de Rumbo' })).toHaveAttribute('href', '/clases/editar')
   })
+
+  it('minutos fuera de 1 a 240 muestra aviso y no envía', async () => {
+    const r = montar()
+    await screen.findByText('Movilidad')
+    await userEvent.click(within(bloqueDe('Movilidad')).getByText('+ Agregar clase'))
+    await userEvent.type(screen.getByLabelText('Link de YouTube'), 'https://youtu.be/dQw4w9WgXcQ')
+    await waitFor(() => expect(screen.getByLabelText('Título')).toHaveValue('Título de YouTube'))
+    await userEvent.type(screen.getByLabelText('Minutos (opcional)'), '999')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByText('Los minutos deben ser entre 1 y 240')).toBeInTheDocument()
+    expect(r.llamadas.some(l => l.metodo === 'POST')).toBe(false)
+  })
+
+  it('Escape cierra el formulario de clase', async () => {
+    montar()
+    await screen.findByText('Movilidad')
+    await userEvent.click(within(bloqueDe('Movilidad')).getByText('+ Agregar clase'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
