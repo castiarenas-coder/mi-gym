@@ -13,13 +13,13 @@ type Borrar = { tipo: 'clase'; clase: ClaseVista } | { tipo: 'categoria'; cat: C
 const plural = (n: number) => `${n} ${n === 1 ? 'clase' : 'clases'}`
 
 /** Botones subir/bajar: el primero no sube y el último no baja. */
-function Orden({ nombre, i, total, mover }: { nombre: string; i: number; total: number; mover: (delta: -1 | 1) => void }) {
+function Orden({ nombre, i, total, mover, ocupado }: { nombre: string; i: number; total: number; mover: (delta: -1 | 1) => void; ocupado: boolean }) {
   return (
     <>
-      <button type="button" className="boton boton--texto" aria-label={`Subir ${nombre}`} disabled={i === 0} onClick={() => mover(-1)}>
+      <button type="button" className="boton boton--texto" aria-label={`Subir ${nombre}`} disabled={ocupado || i === 0} onClick={() => mover(-1)}>
         <ArrowUp size={18} aria-hidden />
       </button>
-      <button type="button" className="boton boton--texto" aria-label={`Bajar ${nombre}`} disabled={i === total - 1} onClick={() => mover(1)}>
+      <button type="button" className="boton boton--texto" aria-label={`Bajar ${nombre}`} disabled={ocupado || i === total - 1} onClick={() => mover(1)}>
         <ArrowDown size={18} aria-hidden />
       </button>
     </>
@@ -35,6 +35,7 @@ export function AdminClases() {
   const [nueva, setNueva] = useState<{ nombre: string; pro: boolean } | null>(null)
   const [renombrando, setRenombrando] = useState<{ id: string; nombre: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [reordenando, setReordenando] = useState(false)
 
   const cerrar = () => { setEdicion(null); setError(null) }
   const falla = (e: Error) => setError(e.message)
@@ -53,16 +54,18 @@ export function AdminClases() {
 
   const categorias = clases.data.categorias.filter(c => c.origen === 'rumbo' && c.id)
 
-  const moverCategoria = (i: number, delta: -1 | 1) => {
+  // Se calcula la lista nueva y se renumera entera (0..n-1): el servidor no manda `orden`, así que un intercambio por índice fallaría con huecos.
+  const reordenar = (tipo: 'categorias' | 'videos', ids: string[], i: number, delta: -1 | 1) => {
+    if (reordenando) return
     setError(null)
-    // El servidor no manda `orden`: cada vecina toma el índice de la otra en la lista que se ve.
-    admin.intercambiar('categorias', { id: categorias[i].id!, orden: i }, { id: categorias[i + delta].id!, orden: i + delta }).catch(falla)
+    setReordenando(true)
+    const nuevo = [...ids]
+    ;[nuevo[i], nuevo[i + delta]] = [nuevo[i + delta], nuevo[i]]
+    admin.reordenar(tipo, nuevo).catch(falla).finally(() => setReordenando(false))
   }
-  const moverVideo = (cat: CategoriaVista, i: number, delta: -1 | 1) => {
-    setError(null)
-    const rumbo = cat.clases.filter(c => c.origen === 'rumbo')
-    admin.intercambiar('videos', { id: rumbo[i].id, orden: i }, { id: rumbo[i + delta].id, orden: i + delta }).catch(falla)
-  }
+  const moverCategoria = (i: number, delta: -1 | 1) => reordenar('categorias', categorias.map(c => c.id!), i, delta)
+  const moverVideo = (cat: CategoriaVista, i: number, delta: -1 | 1) =>
+    reordenar('videos', cat.clases.filter(c => c.origen === 'rumbo').map(c => c.id), i, delta)
 
   const guardar = (datos: { link: string; titulo: string; minutos: number | null }) => {
     if (!edicion) return
@@ -130,7 +133,7 @@ export function AdminClases() {
                   </button>
                 </>
               )}
-              <Orden nombre={`categoría ${cat.nombre}`} i={i} total={categorias.length} mover={d => moverCategoria(i, d)} />
+              <Orden nombre={`categoría ${cat.nombre}`} i={i} total={categorias.length} mover={d => moverCategoria(i, d)} ocupado={reordenando} />
               <button type="button" className="boton boton--texto" aria-label={`Borrar categoría ${cat.nombre}`} onClick={() => setBorrar({ tipo: 'categoria', cat })}>
                 <Trash2 size={18} aria-hidden />
               </button>
@@ -158,7 +161,7 @@ export function AdminClases() {
                       </span>
                     </span>
                     <span className="clase__acciones">
-                      <Orden nombre={c.titulo} i={j} total={rumbo.length} mover={d => moverVideo(cat, j, d)} />
+                      <Orden nombre={c.titulo} i={j} total={rumbo.length} mover={d => moverVideo(cat, j, d)} ocupado={reordenando} />
                       <button type="button" className="boton boton--texto" aria-label={`Editar ${c.titulo}`} onClick={() => { setError(null); setEdicion({ tipo: 'editar', clase: c, cat }) }}>
                         <Pencil size={18} aria-hidden />
                       </button>

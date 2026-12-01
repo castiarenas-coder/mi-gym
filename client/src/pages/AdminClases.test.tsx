@@ -9,6 +9,7 @@ const cat = (extra: Partial<CategoriaVista>): CategoriaVista => ({
   clases: [
     { origen: 'rumbo', id: 'k1', titulo: 'Cadera suelta', youtube_id: 'aaaaaaaaaaa', minutos: 12 },
     { origen: 'rumbo', id: 'k2', titulo: 'Hombros libres', youtube_id: 'ccccccccccc', minutos: 8 },
+    { origen: 'rumbo', id: 'k3', titulo: 'Cuello flojo', youtube_id: 'eeeeeeeeeee', minutos: 5 },
   ], ...extra,
 })
 const BASE: RespuestaClases = {
@@ -16,6 +17,7 @@ const BASE: RespuestaClases = {
   categorias: [
     cat({}),
     cat({ ref: 'rumbo:c2', id: 'c2', nombre: 'Yoga', pro: true, cantidad: 0, clases: [] }),
+    cat({ ref: 'rumbo:c3', id: 'c3', nombre: 'Cardio', cantidad: 0, clases: [] }),
     cat({ ref: 'propia:p1', origen: 'propia', id: 'p1', nombre: 'Mis favoritas', cantidad: 1,
       clases: [{ origen: 'propia', id: 'm1', titulo: 'Rutina mía', youtube_id: 'bbbbbbbbbbb', minutos: null }] }),
   ],
@@ -65,26 +67,51 @@ describe('AdminClases', () => {
     expect(llamadas.find(l => l.metodo === 'POST')?.ruta).toBe('/api/clases/rumbo/categorias')
   })
 
-  it('subir intercambia orden con dos PATCH', async () => {
+  const patches = (llamadas: { metodo: string; ruta: string; body: unknown }[]) =>
+    llamadas.filter(l => l.metodo === 'PATCH').map(l => [l.ruta, (l.body as { orden: number }).orden])
+
+  it('subir reordena la lista con PATCH', async () => {
     const u = userEvent.setup()
     const { llamadas } = montar()
     await screen.findByText('Yoga')
     await u.click(within(bloqueDe('Yoga')).getByRole('button', { name: 'Subir categoría Yoga' }))
-    await waitFor(() => expect(llamadas.filter(l => l.metodo === 'PATCH')).toHaveLength(2))
-    const p = llamadas.filter(l => l.metodo === 'PATCH')
-    expect(p[0]).toMatchObject({ ruta: '/api/clases/rumbo/categorias/c2', body: { orden: 0 } })
-    expect(p[1]).toMatchObject({ ruta: '/api/clases/rumbo/categorias/c1', body: { orden: 1 } })
+    await waitFor(() => expect(patches(llamadas)).toHaveLength(3))
+    expect(patches(llamadas)).toEqual([
+      ['/api/clases/rumbo/categorias/c2', 0], ['/api/clases/rumbo/categorias/c1', 1], ['/api/clases/rumbo/categorias/c3', 2],
+    ])
   })
 
-  it('subir un video intercambia con su vecino', async () => {
+  it('bajar reordena la lista con PATCH', async () => {
+    const u = userEvent.setup()
+    const { llamadas } = montar()
+    await screen.findByText('Yoga')
+    await u.click(within(bloqueDe('Movilidad')).getByRole('button', { name: 'Bajar categoría Movilidad' }))
+    await waitFor(() => expect(patches(llamadas)).toHaveLength(3))
+    expect(patches(llamadas)).toEqual([
+      ['/api/clases/rumbo/categorias/c2', 0], ['/api/clases/rumbo/categorias/c1', 1], ['/api/clases/rumbo/categorias/c3', 2],
+    ])
+  })
+
+  it('subir un video renumera los videos de su categoría', async () => {
     const u = userEvent.setup()
     const { llamadas } = montar()
     await screen.findByText('Hombros libres')
     await u.click(screen.getByRole('button', { name: 'Subir Hombros libres' }))
-    await waitFor(() => expect(llamadas.filter(l => l.metodo === 'PATCH')).toHaveLength(2))
-    const p = llamadas.filter(l => l.metodo === 'PATCH')
-    expect(p[0]).toMatchObject({ ruta: '/api/clases/rumbo/videos/k2', body: { orden: 0 } })
-    expect(p[1]).toMatchObject({ ruta: '/api/clases/rumbo/videos/k1', body: { orden: 1 } })
+    await waitFor(() => expect(patches(llamadas)).toHaveLength(3))
+    expect(patches(llamadas)).toEqual([
+      ['/api/clases/rumbo/videos/k2', 0], ['/api/clases/rumbo/videos/k1', 1], ['/api/clases/rumbo/videos/k3', 2],
+    ])
+  })
+
+  it('bajar un video renumera los videos de su categoría', async () => {
+    const u = userEvent.setup()
+    const { llamadas } = montar()
+    await screen.findByText('Hombros libres')
+    await u.click(screen.getByRole('button', { name: 'Bajar Hombros libres' }))
+    await waitFor(() => expect(patches(llamadas)).toHaveLength(3))
+    expect(patches(llamadas)).toEqual([
+      ['/api/clases/rumbo/videos/k1', 0], ['/api/clases/rumbo/videos/k3', 1], ['/api/clases/rumbo/videos/k2', 2],
+    ])
   })
 
   it('el interruptor Pro de una categoría manda PATCH con pro', async () => {

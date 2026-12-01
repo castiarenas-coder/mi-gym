@@ -86,13 +86,15 @@ export function useAdminClases() {
   })
   const borrarVideo = useMutation({ mutationFn: (id: string) => enviar('DELETE', `${base}/videos/${idc(id)}`), onSuccess: alTerminar })
 
-  /** Intercambia dos vecinos con dos PATCH seguidos: cada uno toma la posición (índice en la lista) del otro. */
-  const intercambiar = async (tipo: 'categorias' | 'videos', a: { id: string; orden: number }, b: { id: string; orden: number }) => {
+  /**
+   * Fija el orden de una lista: un PATCH por elemento, uno tras otro, con orden = su posición nueva (0..n-1).
+   * GET no trae el `orden` real, así que se renumera todo; si uno falla a medias, el próximo reordenamiento lo corrige.
+   */
+  const reordenar = async (tipo: 'categorias' | 'videos', ids: string[]) => {
     const mut = tipo === 'categorias' ? editarCategoria : editarVideo
     try {
-      await mut.mutateAsync({ id: a.id, cambios: { orden: b.orden } })
-      await mut.mutateAsync({ id: b.id, cambios: { orden: a.orden } })
+      for (let i = 0; i < ids.length; i++) await mut.mutateAsync({ id: ids[i], cambios: { orden: i } })
     } finally { await alTerminar() }
   }
-  return { crearCategoria, editarCategoria, borrarCategoria, crearVideo, editarVideo, borrarVideo, intercambiar }
+  return { crearCategoria, editarCategoria, borrarCategoria, crearVideo, editarVideo, borrarVideo, reordenar }
 }
