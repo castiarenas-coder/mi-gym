@@ -83,7 +83,7 @@ Decisiones del dueño: las dos fuentes (Rumbo y propias); link pegado más botó
   - Cuando el video termina, guarda la sesión sola y muestra "Terminaste" con la duración.
   - El botón "Terminé la clase" guarda con los segundos reproducidos (mínimo 60 s; con menos pide confirmar "¿Guardar igual?").
   - "Volver" sale sin guardar.
-  - La pantalla se mantiene encendida mientras el video se reproduce, con el wake lock que ya existe.
+  - La pantalla se mantiene encendida mientras el video se reproduce. En `main` no hay nada para esto: se rescata `mantenerPantalla` de la rama vieja (`navigator.wakeLock` en la PC y el método `pantallaEncendida` del puente en Android, con `FLAG_KEEP_SCREEN_ON`).
 - **Si YouTube no deja verlo adentro** (error del reproductor por video no insertable o por restricción del WebView): se muestra "Este video no se puede ver dentro de la app" con el botón "Abrir en YouTube". Al volver aparece "¿La hiciste?", y "Sí" guarda con los minutos de la clase (si no los tiene, pregunta cuántos).
 - **Sin internet:** la lista se ve desde la caché. Al abrir una clase aparece "Necesitás internet para ver esta clase".
 - **Modo administrador:** solo con la cuenta administradora, en Clases aparece "Editar clases de Rumbo". Desde ahí se crean, renombran, ordenan (subir/bajar) y borran categorías, con un interruptor Pro por categoría. Las clases se agregan con el mismo formulario de link, título y minutos, y también se editan, ordenan y borran. Borrar una categoría de Rumbo pide confirmación y avisa que borra sus clases para todos.
