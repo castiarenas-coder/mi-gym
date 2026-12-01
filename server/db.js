@@ -44,6 +44,8 @@ const COLUMNAS = {
   perfil: 'persona_id, altura, edad, sexo, actividad, objetivo, fecha_nacimiento',
   favoritos: 'persona_id, ejercicio_id',
   carreras: 'persona_id, inicio, fin, duracion_s, distancia_m, modo, objetivo, plan_id, plan_dia, nota, parciales, recorrido, mejor_5k_s, mejor_10k_s',
+  mis_clases_categorias: 'persona_id, nombre, orden',
+  mis_clases: 'persona_id, categoria_ref, titulo, youtube_id, minutos, orden',
 };
 const TRIGGERS_DOCUMENTO = [['personas', 'persona'], ['rutinas', 'rutina'], ['sesiones', 'sesion']];
 const TRIGGERS_NATURALES = [
@@ -472,6 +474,56 @@ export const MIGRACIONES = [
 
       -- La versión anterior ignoró los 'carrera' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
       DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
+    `,
+  },
+  {
+    // Clases en video: categorías y clases propias de cada persona (documentos sincronizados). Las de Rumbo viven en la nube.
+    version: 8,
+    sql: `
+      CREATE TABLE mis_clases_categorias (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        nombre TEXT NOT NULL,
+        orden INTEGER NOT NULL DEFAULT 0,
+        actualizado TEXT
+      );
+      CREATE UNIQUE INDEX idx_mis_clases_categorias_uid ON mis_clases_categorias(uid);
+      CREATE INDEX idx_mis_clases_categorias_persona ON mis_clases_categorias(persona_id, orden);
+      CREATE TABLE mis_clases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        categoria_ref TEXT NOT NULL,
+        titulo TEXT NOT NULL,
+        youtube_id TEXT NOT NULL,
+        minutos INTEGER,
+        orden INTEGER NOT NULL DEFAULT 0,
+        actualizado TEXT
+      );
+      CREATE UNIQUE INDEX idx_mis_clases_uid ON mis_clases(uid);
+      CREATE INDEX idx_mis_clases_persona ON mis_clases(persona_id, orden);
+      ${sqlTriggersDocumento('mis_clases_categorias', 'clase_categoria')}
+      ${sqlTriggersDocumento('mis_clases', 'clase')}
+
+      -- Igual que el de la migración 7, con las clases propias de la persona.
+      DROP TRIGGER personas_baja;
+      CREATE TRIGGER personas_baja BEFORE DELETE ON personas BEGIN
+        INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha)
+          SELECT k.tipo, k.clave, ${AHORA} FROM (
+            SELECT 'persona' AS tipo, OLD.uid AS clave
+            UNION ALL SELECT 'rutina', uid FROM rutinas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'sesion', uid FROM sesiones WHERE persona_id = OLD.id
+            UNION ALL SELECT 'carrera', uid FROM carreras WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase_categoria', uid FROM mis_clases_categorias WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase', uid FROM mis_clases WHERE persona_id = OLD.id
+            UNION ALL SELECT 'medida', OLD.uid || '|' || fecha FROM medidas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'perfil', OLD.uid FROM perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'favorito', OLD.uid || '|' || ejercicio_id FROM favoritos WHERE persona_id = OLD.id
+          ) k;
+        INSERT OR REPLACE INTO sync_muertas (persona, fecha)
+          SELECT clave, fecha FROM sync_borrados WHERE tipo = 'persona' AND clave = OLD.uid;
+      END;
     `,
   },
 ];

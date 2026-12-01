@@ -16,6 +16,8 @@ import { crearComprobador } from './actualizacion.js';
 import { esLoopback } from './puerto.js';
 import { controlDeAcceso, protegerPedidos } from './acceso.js';
 import { crearCuenta } from './routes/cuenta.js';
+import { clasesRouter } from './routes/clases.js';
+import { crearClasesRumbo } from './clases/rumbo.js';
 
 export function leerVersion(raiz) {
   try { return JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version; } catch { return '0.0.0'; }
@@ -68,7 +70,7 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   const progreso = progresoRouter(db, { ahora });
   app.use('/api/personas', personasRouter(db));
   // Todo lo demás es de la persona activa (encabezado X-Persona).
-  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso', '/api/carreras'], conPersona(db));
+  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso', '/api/carreras', '/api/clases'], conPersona(db));
   app.use('/api/ejercicios', sesiones.porEjercicio);
   app.use('/api/ejercicios', ejerciciosRouter(db, { mediaDir }));
   app.use('/api/rutinas', rutinasRouter(db));
@@ -77,6 +79,8 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   app.use('/api/perfil', progreso.perfil);
   app.use('/api/progreso', progreso.router);
   app.use('/api/carreras', carrerasRouter(db, { carrerasDir, ahora, alImportar }));
+  const clasesRumbo = crearClasesRumbo({ db, cliente: cuenta?.cliente ?? null, ahora });
+  app.use('/api/clases', clasesRouter(db, { clasesRumbo, cliente: cuenta?.cliente ?? null, ahora, alFinalizar: () => cuenta?.programador.avisar(), fetchFn }));
   if (backupsDir) app.use('/api/respaldo', respaldoRouter(db, { backupsDir, ahora }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe' }));
 

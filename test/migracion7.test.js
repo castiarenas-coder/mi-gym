@@ -34,8 +34,8 @@ const carrera = (db, uid = null) => db.prepare(`INSERT INTO carreras (uid, perso
 test('la migración 7 conserva todas las filas y crea carreras y carrera_puntos', () => {
   const db = baseV6();
   const antes = conteos(db);
-  assert.equal(migrar(db), 7);
-  assert.equal(versionActual(db), 7);
+  assert.equal(migrar(db), 8);
+  assert.equal(versionActual(db), 8);
   assert.deepEqual(conteos(db), antes);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM carreras').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM carrera_puntos').get().n, 0);
@@ -121,8 +121,8 @@ test('borrar una persona deja lápidas de rutina, sesión, medida, perfil, favor
 test('volver a migrar no falla ni duplica', () => {
   const db = baseV6();
   const antes = conteos(db);
-  assert.equal(migrar(db), 7);
-  assert.equal(migrar(db), 7);
+  assert.equal(migrar(db), 8);
+  assert.equal(migrar(db), 8);
   assert.deepEqual(conteos(db), antes);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'carreras_%'").get().n, 5);
 });

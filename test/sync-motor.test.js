@@ -472,7 +472,7 @@ test('un equipo que salteó carreras siendo versión vieja las recibe al migrar 
   const { cursor } = await remoto.bajar(null);
   B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
   migrar(B);
-  assert.equal(versionActual(B), 7);
+  assert.equal(versionActual(B), 8);
   const r = await sincronizar(B, remoto, {});
   assert.equal(r.rechazados, 0);
   assert.equal(n(B, 'SELECT COUNT(*) n FROM carreras'), 1);
