@@ -184,6 +184,19 @@ export function crearClienteSupabase({ url, anonKey, fetchFn = fetch, guardarSes
       await guardarSesion(null);
     },
 
+    /** Categorías de clases con sus videos: lectura pública, sin sesión (solo apikey). */
+    async clasesPublicas() {
+      const ruta = '/rest/v1/clases_categorias?select=id,nombre,pro,orden,clases_videos(id,titulo,youtube_id,minutos,orden)&order=orden.asc,nombre.asc';
+      const filas = await exigir(await pedir(ruta, { metodo: 'GET', timeout: 5000 }));
+      return Array.isArray(filas) ? filas : [];
+    },
+
+    /** Alta/edición/baja de categorías o videos (solo administradores: la nube rechaza el resto con 403 = plan_requerido). */
+    async escribirClases({ metodo, tabla, id, cuerpo }) {
+      const ruta = `/rest/v1/${tabla}${id ? `?id=eq.${encodeURIComponent(id)}` : ''}`;
+      return exigir(await autenticada(ruta, { metodo, cuerpo, headers: { Prefer: 'return=representation' } }));
+    },
+
     /** Remoto con la misma interfaz que `crearRemotoEnMemoria`: `subir(docs)` y `bajar(cursor)`. */
     remoto() {
       return {

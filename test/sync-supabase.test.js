@@ -414,3 +414,48 @@ test('renovar el token conserva el id aunque la respuesta no lo traiga', async (
   assert.equal((await cliente.cuenta()).id, 'uuid-1');
   assert.equal(sesion().access_token, 'A2');
 });
+
+test('clasesPublicas: GET anonimo (apikey, sin Authorization) a la ruta exacta', async () => {
+  const filas = [{ id: 'c1', nombre: 'Yoga', pro: false, orden: 1, clases_videos: [] }];
+  const { cliente, llamadas } = crear({ sesion: null, rutas: () => resp(200, filas) });
+  const r = await cliente.clasesPublicas();
+  assert.deepEqual(r, filas);
+  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/clases_categorias?select=id,nombre,pro,orden,clases_videos(id,titulo,youtube_id,minutos,orden)&order=orden.asc,nombre.asc`);
+  assert.equal(llamadas[0].metodo, 'GET');
+  assert.equal(llamadas[0].headers.apikey, 'ANON');
+  assert.equal(llamadas[0].headers.Authorization, undefined);
+});
+
+test('clasesPublicas: un corte es sin_red y una respuesta que no es lista da []', async () => {
+  const caida = crear({ rutas: () => { throw new Error('offline'); } });
+  await assert.rejects(caida.cliente.clasesPublicas(), e => e instanceof ErrorSupabase && e.codigo === 'sin_red');
+  const rara = crear({ rutas: () => resp(200, {}) });
+  assert.deepEqual(await rara.cliente.clasesPublicas(), []);
+});
+
+test('clasesPublicas: usa un timeout de 5 s', async () => {
+  const { cliente, llamadas } = crear({ rutas: () => resp(200, []) });
+  const antes = Date.now();
+  await cliente.clasesPublicas();
+  assert.ok(llamadas[0].signal instanceof AbortSignal);
+  assert.ok(Date.now() - antes < 1000);
+});
+
+test('escribirClases: manda metodo, ?id=eq.X, token y Prefer return=representation', async () => {
+  const { cliente, llamadas } = crear({ rutas: () => resp(200, [{ id: 'v1' }]) });
+  const r = await cliente.escribirClases({ metodo: 'PATCH', tabla: 'clases_videos', id: 'v1', cuerpo: { titulo: 'Nuevo' } });
+  assert.deepEqual(r, [{ id: 'v1' }]);
+  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/clases_videos?id=eq.v1`);
+  assert.equal(llamadas[0].metodo, 'PATCH');
+  assert.equal(llamadas[0].headers.Authorization, 'Bearer A1');
+  assert.equal(llamadas[0].headers.Prefer, 'return=representation');
+  assert.deepEqual(llamadas[0].cuerpo, { titulo: 'Nuevo' });
+});
+
+test('escribirClases: POST sin id va a la tabla sin filtro y un 403 es plan_requerido', async () => {
+  const ok = crear({ rutas: () => resp(201, [{ id: 'c9' }]) });
+  await ok.cliente.escribirClases({ metodo: 'POST', tabla: 'clases_categorias', cuerpo: { nombre: 'X' } });
+  assert.equal(ok.llamadas[0].url, `${URL_BASE}/rest/v1/clases_categorias`);
+  const no = crear({ rutas: () => resp(403, { message: 'nope' }) });
+  await assert.rejects(no.cliente.escribirClases({ metodo: 'DELETE', tabla: 'clases_videos', id: 'v1' }), e => e.codigo === 'plan_requerido');
+});
