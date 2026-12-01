@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
 import android.provider.Settings
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import java.security.MessageDigest
@@ -38,7 +39,8 @@ class PuenteCarrera(private val activity: MainActivity) {
     pausar: function(){ p.pausar(k); },
     reanudar: function(){ p.reanudar(k); },
     terminar: function(){ return p.terminar(k); },
-    estado: function(){ return p.estado(k); }
+    estado: function(){ return p.estado(k); },
+    pantallaEncendida: function(b){ p.pantallaEncendida(k, !!b); }
   });
 })();"""
 
@@ -108,6 +110,16 @@ class PuenteCarrera(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun estado(clave: String?): String = if (valida(clave)) ServicioCarrera.estadoJson() else ""
+
+    /** Mantiene la pantalla encendida mientras suena una clase. Los flags de la ventana solo se tocan desde el hilo de la interfaz. */
+    @JavascriptInterface
+    fun pantallaEncendida(clave: String?, encendida: Boolean) {
+        if (!valida(clave)) return
+        activity.runOnUiThread {
+            if (encendida) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     private fun concedido(p: String) = app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 

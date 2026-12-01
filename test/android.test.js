@@ -158,7 +158,7 @@ test('MainActivity expone el puente RumboNativo solo al origen de la app y antes
 test('PuenteCarrera exige la clave en cada método y no tira excepciones al JS', () => {
   const kt = leerKt('PuenteCarrera.kt');
   const metodos = kt.match(/@JavascriptInterface\s+fun\s+\w+\([^)]*\)/g) ?? [];
-  assert.equal(metodos.length, 9);
+  assert.equal(metodos.length, 10);
   for (const m of metodos) assert.match(m, /\(\s*clave:\s*String\?/, m);
   assert.doesNotMatch(kt, /\bthrow\b/);
 });

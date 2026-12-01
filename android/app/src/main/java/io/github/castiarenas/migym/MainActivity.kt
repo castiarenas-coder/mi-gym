@@ -13,6 +13,7 @@ import android.os.Process
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -42,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var errorBox: LinearLayout
     private lateinit var errorText: TextView
     private var lastBack = 0L
+    private var videoPantalla: View? = null
+    private var videoCallback: WebChromeClient.CustomViewCallback? = null
     private lateinit var descargas: Descargas
     private lateinit var puente: PuenteCarrera
 
@@ -128,6 +131,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                // Pantalla completa de los videos (clases de YouTube): el video se pone sobre todo y se oculta la barra del sistema.
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    if (videoPantalla != null) {
+                        callback.onCustomViewHidden()
+                        return
+                    }
+                    videoPantalla = view
+                    videoCallback = callback
+                    root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    web.visibility = View.INVISIBLE
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                }
+
+                override fun onHideCustomView() {
+                    salirDePantallaCompleta()
+                }
+
                 override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                     pendingChooser?.onReceiveValue(null)
                     pendingChooser = callback
@@ -247,8 +268,23 @@ class MainActivity : ComponentActivity() {
         exitProcess(0)
     }
 
+    private fun salirDePantallaCompleta() {
+        val v = videoPantalla ?: return
+        videoPantalla = null
+        root.removeView(v)
+        videoCallback?.onCustomViewHidden()
+        videoCallback = null
+        web.visibility = View.VISIBLE
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+    }
+
     // Atrás: cierra la ventana abierta (Escape), luego vuelve a la pantalla anterior; en la primera pide un segundo toque para salir.
     private fun onBack() {
+        if (videoPantalla != null) {
+            salirDePantallaCompleta()
+            return
+        }
         if (web.visibility != View.VISIBLE) {
             finish()
             return
@@ -290,6 +326,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         alive = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         pendingChooser?.onReceiveValue(null)
         pendingChooser = null
         root.removeView(web)

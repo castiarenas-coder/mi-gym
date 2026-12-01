@@ -16,7 +16,7 @@ export function instalarPuente(inicial: { disponible?: Partial<Disponibilidad>; 
   }
   const espias = {
     pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pausar: vi.fn(), reanudar: vi.fn(),
-    iniciarCarrera: vi.fn(() => datos.iniciar), terminar: vi.fn(() => datos.terminar),
+    iniciarCarrera: vi.fn(() => datos.iniciar), terminar: vi.fn(() => datos.terminar), pantallaEncendida: vi.fn(),
   }
   window.RumboNativo = {
     ...espias,

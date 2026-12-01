@@ -34,6 +34,8 @@ export interface Puente {
   /** Id de la carrera guardada, o null si no había ninguna (p. ej. durante la cuenta regresiva). */
   terminar(): string | null
   estado(): EstadoNativo
+  /** Mantiene (o suelta) la pantalla encendida, p. ej. mientras suena una clase. */
+  pantallaEncendida(encendida: boolean): void
 }
 
 interface Nativo {
@@ -46,6 +48,7 @@ interface Nativo {
   reanudar(): void
   terminar(): string
   estado(): string
+  pantallaEncendida(encendida: boolean): void
 }
 
 declare global {
@@ -98,6 +101,7 @@ export function puente(): Puente | null {
       }
     },
     estado: () => leerJson(n.estado(), ESTADO_INACTIVO),
+    pantallaEncendida: e => n.pantallaEncendida(e),
   }
 }
 

@@ -3,6 +3,7 @@ import { Layout } from './app/Layout'
 import { ProveedorPersona } from './app/PersonaContext'
 import { SECCIONES } from './app/rutas'
 import { Ajustes } from './pages/Ajustes'
+import { Clase } from './pages/Clase'
 import { Correr } from './pages/Correr'
 import { CarreraDetalle } from './pages/correr/CarreraDetalle'
 import { CarreraEnCurso } from './pages/correr/CarreraEnCurso'
@@ -30,6 +31,7 @@ export function App() {
         <Route path="/rutinas" element={<Rutinas />} />
         <Route path="/rutinas/:id" element={<Rutina />} />
         <Route path="/entrenar" element={<Entrenar />} />
+        <Route path="/clase/:origen/:id" element={<Clase />} />
         <Route path="/correr" element={<Correr />} />
         <Route path="/correr/en-curso" element={<CarreraEnCurso />} />
         <Route path="/correr/historial" element={<HistorialCarreras />} />
