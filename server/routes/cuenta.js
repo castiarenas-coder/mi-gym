@@ -19,6 +19,7 @@ import { estadoVinculo, vincular, personasDuplicadas, unificarPersonas } from '.
 import { crearProgramador } from '../sync/programador.js';
 import { ErrorCuenta, traducir } from '../sync/errores.js';
 import { esLoopback } from '../puerto.js';
+import { olvidarPlan } from '../plan.js';
 
 const MAX_VERIFICADOR_MS = 10 * 60 * 1000;
 // Versión del texto de consentimiento. La 2 nombra los recorridos de carrera (ubicación): quien aceptó antes debe
@@ -59,6 +60,8 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
   async function leerCuenta() {
     const c = await cliente.cuenta();
     ultimaCuenta = c;
+    if (c?.plan === 'pro' || c?.plan === 'gratis') guardar(db, 'plan', c.plan);
+    guardar(db, 'admin', c?.es_admin ? '1' : '0');
     return c;
   }
 
@@ -120,8 +123,8 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
       const c = await leerCuenta();
       return res.json({ ...base, sesion: visible({ email: c.email, plan: c.plan, consentimiento: consintio(c) }), vinculado: vinculadaA(c) });
     } catch (e) {
-      if (e instanceof ErrorSupabase && e.codigo === 'sin_sesion') { ultimaCuenta = null; return res.json(base); }
-      if (e instanceof ErrorSupabase && e.codigo === 'sesion_vencida') { ultimaCuenta = null; return res.json({ ...base, error: traducir(e).mensaje }); }
+      if (e instanceof ErrorSupabase && e.codigo === 'sin_sesion') { ultimaCuenta = null; olvidarPlan(db); return res.json(base); }
+      if (e instanceof ErrorSupabase && e.codigo === 'sesion_vencida') { ultimaCuenta = null; olvidarPlan(db); return res.json({ ...base, error: traducir(e).mensaje }); }
       if (e instanceof ErrorSupabase) {
         // Sin conexión (o la nube caída): se muestra lo último conocido o, tras reiniciar la app, lo de la sesión guardada.
         const c = ultimaCuenta ?? await sesionLocal();
@@ -237,6 +240,7 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
   router.post('/salir', ruta(async (_req, res) => {
     await cliente.cerrarSesion();
     ultimaCuenta = null;
+    olvidarPlan(db);
     programador.reiniciar();
     res.json({ ok: true });
   }));
@@ -250,7 +254,7 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
       const reiniciarLocal = () => enTransaccion(db, () => {
         db.exec('DELETE FROM sync_borrados; DELETE FROM sync_muertas; DELETE FROM sync_alias');
         reiniciarBajada(db);
-        db.exec("DELETE FROM sync_estado WHERE clave IN ('ultimo_envio', 'ultima_sync', 'resubir', 'cuenta')");
+        db.exec("DELETE FROM sync_estado WHERE clave IN ('ultimo_envio', 'ultima_sync', 'resubir', 'cuenta', 'plan', 'admin')");
       });
       try {
         await cliente.borrarCuenta();
@@ -265,5 +269,5 @@ export function crearCuenta({ db, supabase, fetchFn = fetch, cliente = null, rut
     res.json({ ok: true });
   }));
 
-  return { router, programador };
+  return { router, programador, cliente };
 }
