@@ -28,7 +28,7 @@ const cuantos = (db, tabla) => db.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).
  * plantillas de ejemplo sin tocar ni usar) no cuenta.
  */
 function tieneDatosPropios(db) {
-  if (['sesiones', 'carreras', 'medidas', 'perfil', 'favoritos'].some(t => cuantos(db, t) > 0)) return true;
+  if (['sesiones', 'carreras', 'mis_clases_categorias', 'mis_clases', 'medidas', 'perfil', 'favoritos'].some(t => cuantos(db, t) > 0)) return true;
   if (db.prepare('SELECT id, nombre, descripcion FROM rutinas').all().some(r => !esPlantillaSinTocar(db, r))) return true;
   const personas = db.prepare('SELECT nombre, color, avatar FROM personas').all();
   return personas.length > 1 || personas.some(p =>

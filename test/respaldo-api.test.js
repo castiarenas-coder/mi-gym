@@ -195,3 +195,25 @@ test('exportar e importar conserva carreras y sus puntos', (t) => {
   assert.deepEqual(filas(otra, 'carrera_puntos'), filas(s.db, 'carrera_puntos'));
   assert.equal(otra.prepare("SELECT actualizado a FROM carreras WHERE uid = 'c-resp'").get().a, '2026-11-20T10:31:00.000Z');
 });
+
+test('el respaldo incluye y restaura mis_clases y mis_clases_categorias', (t) => {
+  s.db.prepare("INSERT INTO mis_clases_categorias (uid, persona_id, nombre, orden, actualizado) VALUES ('cat-resp', 1, 'Movilidad', 2, '2026-11-20T10:00:00.000Z')").run();
+  s.db.prepare(`INSERT INTO mis_clases (uid, persona_id, categoria_ref, titulo, youtube_id, minutos, orden, actualizado)
+    VALUES ('cl-resp', 1, 'propia:cat-resp', 'Estiramientos', 'dQw4w9WgXcQ', 15, 1, '2026-11-20T10:05:00.000Z')`).run();
+  const archivo = exportarDatos(s.db);
+  assert.equal(archivo.mis_clases_categorias.length, 1);
+  assert.equal(archivo.mis_clases.length, 1);
+  const minimo = { ...archivo, personas: archivo.personas.slice(0, 1) };
+  for (const t of ['rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'medidas', 'perfil', 'favoritos', 'ejercicios']) minimo[t] = [];
+  const otra = openDb(path.join(dir, 'otra-clases.db'));
+  t.after(() => otra.close());
+  importarDatos(otra, minimo);
+  const filas = (db, tabla) => db.prepare(`SELECT * FROM ${tabla} ORDER BY 1`).all().map(f => ({ ...f }));
+  assert.deepEqual(filas(otra, 'mis_clases'), filas(s.db, 'mis_clases'));
+  assert.deepEqual(filas(otra, 'mis_clases_categorias'), filas(s.db, 'mis_clases_categorias'));
+  assert.equal(otra.prepare("SELECT actualizado a FROM mis_clases WHERE uid = 'cl-resp'").get().a, '2026-11-20T10:05:00.000Z');
+  // Una clase de una persona que no está en el archivo lo vuelve inválido.
+  const malo = { ...minimo, mis_clases: [{ ...archivo.mis_clases[0], persona_id: 999 }] };
+  assert.throws(() => importarDatos(otra, malo), /mis_clases/);
+  s.db.exec("DELETE FROM mis_clases; DELETE FROM mis_clases_categorias");
+});

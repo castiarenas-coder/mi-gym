@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
 import { cambiosLocales, aplicarDocumento, registrarAlias } from '../server/sync/documentos.js';
+import { sincronizar } from '../server/sync/motor.js';
+import { crearRemotoEnMemoria } from './helpers-remoto.js';
 
 // Los cortes se toman con el reloj de la base (el mismo que escribe `actualizado`), no con el de JS.
 // (las marcas son monótonas: varios hijos insertados en el mismo instante adelantan al padre unos milisegundos, así que
@@ -680,4 +682,144 @@ test('una rutina muerta por el borrado de su persona deja lápida: la sesión de
   // La lápida es la misma en todos los equipos: la marca del documento muerto.
   assert.deepEqual(estados[0], [{ tipo: 'rutina', clave: uidRutina, fecha: rutina.actualizado }]);
   assert.deepEqual(estados[1], estados[0]);
+});
+
+// ---------- clases propias ----------
+
+const YT = 'dQw4w9WgXcQ';
+function conClases() {
+  const db = conDatos();
+  db.exec(`
+    INSERT INTO mis_clases_categorias (persona_id, nombre, orden) VALUES (${ANA}, 'Movilidad', 2);
+    INSERT INTO mis_clases (persona_id, categoria_ref, titulo, youtube_id, minutos, orden)
+      VALUES (${ANA}, 'propia:' || (SELECT uid FROM mis_clases_categorias), 'Estiramientos', '${YT}', 15, 1);
+    INSERT INTO mis_clases (persona_id, categoria_ref, titulo, youtube_id, minutos, orden)
+      VALUES (${ANA}, 'rumbo:0a1b2c3d-0000-4000-8000-000000000001', 'Suelta', '${YT}', NULL, 3);
+  `);
+  return db;
+}
+const docs = (db, tipo) => cambiosLocales(db, null).filter(d => d.tipo === tipo && !d.borrado);
+const clases = (db) => filas(db, 'SELECT c.uid, c.categoria_ref, c.titulo, c.youtube_id, c.minutos, c.orden, c.actualizado, p.uid p FROM mis_clases c JOIN personas p ON p.id = c.persona_id ORDER BY c.uid');
+const categorias = (db) => filas(db, 'SELECT c.uid, c.nombre, c.orden, c.actualizado, p.uid p FROM mis_clases_categorias c JOIN personas p ON p.id = c.persona_id ORDER BY c.uid');
+const copiarClases = (origen, destino) => {
+  const orden = ['clase_categoria', 'clase'];
+  return cambiosLocales(origen, null).filter(d => orden.includes(d.tipo)).sort((x, y) => orden.indexOf(x.tipo) - orden.indexOf(y.tipo))
+    .map(d => aplicarDocumento(destino, d));
+};
+
+test('una clase propia nueva sale en cambiosLocales con sus datos', () => {
+  const db = conClases();
+  const [cat] = docs(db, 'clase_categoria');
+  assert.equal(cat.clave, categorias(db)[0].uid);
+  assert.deepEqual(cat.datos, { persona: uidPersona(db, 'Ana'), nombre: 'Movilidad', orden: 2 });
+  const cl = docs(db, 'clase');
+  assert.equal(cl.length, 2);
+  const propia = cl.find(d => d.datos.titulo === 'Estiramientos');
+  assert.deepEqual(propia.datos, { persona: uidPersona(db, 'Ana'), categoria_ref: `propia:${cat.clave}`, titulo: 'Estiramientos', youtube_id: YT, minutos: 15, orden: 1 });
+  assert.equal(propia.clave, clases(db).find(c => c.titulo === 'Estiramientos').uid);
+  assert.equal(cl.find(d => d.datos.titulo === 'Suelta').datos.minutos, null);
+});
+
+test('aplicar un documento clase crea, actualiza y borra la fila', () => {
+  const a = conClases();
+  const b = base();
+  copiar(a, b);
+  assert.deepEqual(copiarClases(a, b), ['aplicado', 'aplicado', 'aplicado']);
+  assert.deepEqual(clases(b), clases(a));
+  assert.deepEqual(categorias(b), categorias(a));
+  // Actualizar
+  esperar();
+  a.exec("UPDATE mis_clases SET titulo = 'Nuevo título', minutos = 20 WHERE titulo = 'Estiramientos'; UPDATE mis_clases_categorias SET nombre = 'Flex'");
+  assert.deepEqual(copiarClases(a, b).filter(r => r !== 'ignorado'), ['aplicado', 'aplicado']);
+  assert.deepEqual(clases(b), clases(a));
+  assert.deepEqual(categorias(b), categorias(a));
+  assert.equal(aplicarDocumento(b, docs(a, 'clase')[0]), 'ignorado');
+  // Borrar
+  const corte = corteDb(a);
+  esperar(10);
+  a.exec("DELETE FROM mis_clases WHERE titulo = 'Suelta'; DELETE FROM mis_clases_categorias");
+  const lapidas = cambiosLocales(a, corte).filter(d => d.borrado);
+  assert.deepEqual(lapidas.map(d => d.tipo).sort(), ['clase', 'clase_categoria']);
+  const corteB = corteDb(b);
+  esperar(10);
+  for (const l of lapidas) assert.equal(aplicarDocumento(b, l), 'aplicado');
+  assert.deepEqual(clases(b), clases(a));
+  assert.equal(categorias(b).length, 0);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo IN ('clase', 'clase_categoria')").length, 0);
+  assert.deepEqual(cambiosLocales(b, corteB), []);
+  // Una lápida vieja no borra una versión más nueva.
+  assert.equal(aplicarDocumento(b, { ...lapidas[0], actualizado: '2000-01-01T00:00:00.000Z' }), 'ignorado');
+});
+
+test('clase de una persona que aún no llegó queda en espera', () => {
+  const a = conClases();
+  const b = base();
+  for (const tipo of ['clase_categoria', 'clase']) for (const d of docs(a, tipo)) assert.equal(aplicarDocumento(b, d), 'en_espera');
+  assert.equal(clases(b).length, 0);
+  assert.equal(categorias(b).length, 0);
+  // Cuando llega la persona, ya se aplican.
+  copiar(a, b);
+  assert.deepEqual(copiarClases(a, b), ['aplicado', 'aplicado', 'aplicado']);
+  assert.deepEqual(clases(b), clases(a));
+});
+
+test('borrar una persona borra sus clases y deja lápidas', () => {
+  const a = conClases();
+  const b = base();
+  copiar(a, b);
+  copiarClases(a, b);
+  const corte = corteDb(a);
+  esperar(10);
+  a.exec("DELETE FROM personas WHERE nombre = 'Ana'");
+  assert.equal(clases(a).length, 0);
+  const lapidas = cambiosLocales(a, corte).filter(d => d.borrado);
+  assert.equal(lapidas.filter(d => d.tipo === 'clase').length, 2, 'lápida de cada clase');
+  assert.equal(lapidas.filter(d => d.tipo === 'clase_categoria').length, 1);
+  // Quien recibe el borrado de la persona se lleva las clases y no deja lápidas por subir.
+  const doc = lapidas.find(d => d.tipo === 'persona');
+  const corteB = corteDb(b);
+  esperar(10);
+  assert.equal(aplicarDocumento(b, doc), 'aplicado');
+  assert.equal(clases(b).length, 0);
+  assert.equal(categorias(b).length, 0);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo IN ('clase', 'clase_categoria')").length, 0);
+  assert.deepEqual(cambiosLocales(b, corteB), []);
+});
+
+test('un borrado remoto de persona con una clase local más nueva revive la persona y conserva la clase', () => {
+  const a = conClases();
+  const b = base();
+  copiar(a, b);
+  copiarClases(a, b);
+  const ana = uidPersona(b, 'Ana');
+  esperar(10);
+  const T = corteDb(b);
+  esperar(10);
+  b.exec("UPDATE mis_clases SET titulo = 'posterior al borrado' WHERE titulo = 'Suelta'");
+  b.exec("UPDATE rutinas SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE sesiones SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE carreras SET actualizado = '2000-01-01T00:00:00.000Z'");
+  b.exec("UPDATE medidas SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE perfil SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE favoritos SET actualizado = '2000-01-01T00:00:00.000Z'");
+  b.exec("UPDATE mis_clases_categorias SET actualizado = '2000-01-01T00:00:00.000Z'; UPDATE mis_clases SET actualizado = '2000-01-01T00:00:00.000Z' WHERE titulo = 'Estiramientos'");
+  assert.equal(aplicarDocumento(b, { tipo: 'persona', clave: ana, actualizado: T, borrado: true, datos: null }), 'ignorado');
+  assert.deepEqual(clases(b).map(c => c.titulo), ['posterior al borrado']);
+  assert.equal(categorias(b).length, 0, 'lo anterior al borrado muere');
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo IN ('clase', 'clase_categoria')").length, 0, 'sin lápida: se identifican por uid');
+});
+
+test('ida y vuelta de clases con crearRemotoEnMemoria entre dos bases', async () => {
+  const [A, B, remoto] = [conClases(), base(), crearRemotoEnMemoria()];
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(remoto.documentos().map(d => d.tipo).filter(t => t.startsWith('clase')).sort(), ['clase', 'clase', 'clase_categoria']);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.equal(r.enEspera, 0);
+  assert.deepEqual(clases(B), clases(A));
+  assert.deepEqual(categorias(B), categorias(A));
+  // B edita y borra; A lo recibe.
+  esperar(10);
+  B.exec("UPDATE mis_clases SET titulo = 'Editada en B' WHERE titulo = 'Estiramientos'; DELETE FROM mis_clases WHERE titulo = 'Suelta'");
+  await sincronizar(B, remoto, {});
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(clases(A), clases(B));
+  assert.deepEqual(clases(A).map(c => c.titulo), ['Editada en B']);
+  for (const db of [A, B]) assert.deepEqual(await sincronizar(db, remoto, {}), { subidos: 0, bajados: 0, enEspera: 0, rechazados: 0 });
 });
