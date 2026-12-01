@@ -63,3 +63,36 @@ export function idDeYoutube(texto: string): string | null {
 
 export const urlBusqueda = (texto: string) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(texto)
 export const miniatura = (id: string) => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'
+
+/** Mutaciones del administrador sobre las clases de Rumbo. El servidor ya renueva su caché: basta invalidar ['clases']. */
+export function useAdminClases() {
+  const qc = useQueryClient()
+  const alTerminar = () => qc.invalidateQueries({ queryKey: ['clases'] })
+  const base = '/clases/rumbo'
+  const idc = encodeURIComponent
+  const crearCategoria = useMutation({ mutationFn: (d: { nombre: string; pro: boolean }) => enviar('POST', `${base}/categorias`, d), onSuccess: alTerminar })
+  const editarCategoria = useMutation({
+    mutationFn: ({ id, cambios }: { id: string; cambios: { nombre?: string; pro?: boolean; orden?: number } }) => enviar('PATCH', `${base}/categorias/${idc(id)}`, cambios),
+    onSuccess: alTerminar,
+  })
+  const borrarCategoria = useMutation({ mutationFn: (id: string) => enviar('DELETE', `${base}/categorias/${idc(id)}`), onSuccess: alTerminar })
+  const crearVideo = useMutation({
+    mutationFn: (d: { categoria_id: string; link: string; titulo: string; minutos: number | null }) => enviar('POST', `${base}/videos`, d),
+    onSuccess: alTerminar,
+  })
+  const editarVideo = useMutation({
+    mutationFn: ({ id, cambios }: { id: string; cambios: { titulo?: string; minutos?: number | null; orden?: number; link?: string } }) => enviar('PATCH', `${base}/videos/${idc(id)}`, cambios),
+    onSuccess: alTerminar,
+  })
+  const borrarVideo = useMutation({ mutationFn: (id: string) => enviar('DELETE', `${base}/videos/${idc(id)}`), onSuccess: alTerminar })
+
+  /** Intercambia dos vecinos con dos PATCH seguidos: cada uno toma la posición (índice en la lista) del otro. */
+  const intercambiar = async (tipo: 'categorias' | 'videos', a: { id: string; orden: number }, b: { id: string; orden: number }) => {
+    const mut = tipo === 'categorias' ? editarCategoria : editarVideo
+    try {
+      await mut.mutateAsync({ id: a.id, cambios: { orden: b.orden } })
+      await mut.mutateAsync({ id: b.id, cambios: { orden: a.orden } })
+    } finally { await alTerminar() }
+  }
+  return { crearCategoria, editarCategoria, borrarCategoria, crearVideo, editarVideo, borrarVideo, intercambiar }
+}
