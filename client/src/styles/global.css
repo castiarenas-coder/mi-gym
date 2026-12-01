@@ -4,6 +4,7 @@
 @import './entrenar.css';
 @import './correr.css';
 @import './personas.css';
+@import './clases.css';
 @import './ui.css';
 
 *, *::before, *::after { box-sizing: border-box; }

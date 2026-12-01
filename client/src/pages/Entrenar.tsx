@@ -10,6 +10,7 @@ import type { Sesion } from '../api/tipos'
 import { ResumenSesion } from '../components/ResumenSesion'
 import { SesionEnCurso } from '../components/SesionEnCurso'
 import { CabeceraPagina } from '../components/ui/CabeceraPagina'
+import { SeccionClases } from '../components/clases/SeccionClases'
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
@@ -84,6 +85,8 @@ function Elegir() {
       <button type="button" className="boton boton--principal boton--grande" disabled={iniciar.isPending} onClick={() => empezar({})}>
         <Shuffle size={22} aria-hidden /> Empezar sesión libre
       </button>
+
+      <SeccionClases />
 
       {rutinas.isPending && <p className="aviso">Cargando rutinas…</p>}
       {rutinas.isError && <p className="aviso aviso--error" role="alert">No pudimos cargar tus rutinas.</p>}

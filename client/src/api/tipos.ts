@@ -279,3 +279,16 @@ export interface ConfigCarrera {
 }
 
 export interface ListaCarreras { total: number; limit: number; offset: number; items: CarreraItem[] }
+
+export interface ClaseVista { origen: 'rumbo' | 'propia'; id: string; titulo: string; youtube_id: string; minutos: number | null }
+export interface CategoriaVista {
+  ref: string
+  origen: 'rumbo' | 'propia' | 'auto'
+  id: string | null
+  nombre: string
+  pro: boolean
+  bloqueada: boolean
+  cantidad: number
+  clases: ClaseVista[]
+}
+export interface RespuestaClases { sin_conexion: boolean; admin: boolean; categorias: CategoriaVista[] }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { instalarApi, verApp } from './test/utils'
 
 async function ver(ruta = '/') {
-  instalarApi((_m, url) => (url.pathname === '/api/sesiones/activa' ? null : url.pathname === '/api/rutinas' ? [] : url.pathname === '/api/progreso/resumen' ? undefined : { total: 0, limit: 1, offset: 0, items: [] }))
+  instalarApi((_m, url) => (url.pathname === '/api/sesiones/activa' ? null : url.pathname === '/api/rutinas' ? [] : url.pathname === '/api/clases' ? { sin_conexion: false, admin: false, categorias: [] } :url.pathname === '/api/progreso/resumen' ? undefined : { total: 0, limit: 1, offset: 0, items: [] }))
   verApp(ruta)
   // La app primero averigua quién entrena (una sola persona entra directo).
   await screen.findByRole('navigation', { name: 'Secciones' })
