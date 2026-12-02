@@ -12,7 +12,7 @@ export function ResumenSesion({ sesion, titulo, region = 'Resumen del entrenamie
       {titulo && <h2 className="resumen-sesion__titulo">{icono} {titulo}</h2>}
       <div className="resumen-metricas">
         <Metrica valor={duracionLarga(sesion.duracion)} etiqueta="Duración" />
-        {!soloDuracion && <Metrica valor={miles(resumen.volumen_kg)} unidad="kg" etiqueta="Volumen total" />}
+        {!soloDuracion && resumen.volumen_kg > 0 && <Metrica valor={miles(resumen.volumen_kg)} unidad="kg" etiqueta="Volumen total" />}
         {!soloDuracion && <Metrica valor={resumen.series_hechas} etiqueta="Series" />}
         {!soloDuracion && <Metrica valor={resumen.ejercicios} etiqueta="Ejercicios" />}
       </div>

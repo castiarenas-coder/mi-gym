@@ -39,7 +39,7 @@ export function Historial() {
                 </strong>
                 {esSesionDeClase(s)
                   ? <span>{Math.round((s.duracion ?? 0) / 60)} min</span>
-                  : <span>{duracionLarga(s.duracion)} · {s.series_hechas} series · {miles(s.volumen_kg)} kg</span>}
+                  : <span>{duracionLarga(s.duracion)} · {s.series_hechas} series{s.volumen_kg > 0 && <> · {miles(s.volumen_kg)} kg</>}</span>}
                 {s.nombres.length > 0 && <span className="historial__nombres">{s.nombres.join(', ')}</span>}
                 {s.con && s.con.length > 0 && <span className="historial__con">Con {s.con.join(', ')}</span>}
               </span>
@@ -87,7 +87,7 @@ export function HistorialDetalle() {
           <h2 id={`h-${e.ejercicio_id}`}><Link to={`/ejercicios/${encodeURIComponent(e.ejercicio_id)}`}>{e.nombre}</Link></h2>
           <ol className="series-historial">
             {e.series.filter(x => x.hecha).map(x => (
-              <li key={x.n}><span className="series-historial__n">{x.n}</span><span>{kg(x.peso_kg)} kg × {x.reps ?? '–'}</span></li>
+              <li key={x.n}><span className="series-historial__n">{x.n}</span><span>{x.peso_kg === null ? `${x.reps ?? '–'} reps` : `${kg(x.peso_kg)} kg × ${x.reps ?? '–'}`}</span></li>
             ))}
           </ol>
         </section>

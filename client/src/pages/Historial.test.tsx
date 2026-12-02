@@ -88,6 +88,31 @@ describe('Historial', () => {
     expect(screen.getByText(/Buen día/)).toBeInTheDocument()
   })
 
+  it('una sesión sin peso cargado no muestra 0 kg en la lista', async () => {
+    api([{ ...ITEM, volumen_kg: 0 }])
+    verApp('/historial')
+    const fila = await screen.findByRole('link', { name: /Fuerza – Día A/ })
+    expect(fila).toHaveTextContent('5 series')
+    expect(fila).not.toHaveTextContent('kg')
+  })
+
+  it('el detalle sin peso muestra solo las repeticiones y oculta el volumen', async () => {
+    const sinPeso = {
+      ...DETALLE,
+      ejercicios: [{ ...DETALLE.ejercicios[0], series: [{ n: 1, peso_kg: null, reps: 10, rpe: null, hecha: true }, { n: 2, peso_kg: 20, reps: 8, rpe: null, hecha: true }] }],
+      resumen: { series_hechas: 2, ejercicios: 1, volumen_kg: 0, records: [] },
+    }
+    instalarApi((metodo, url) => (url.pathname === '/api/sesiones/7' && metodo === 'GET' ? sinPeso : undefined))
+    verApp('/historial/7')
+    const ej = within(await screen.findByRole('region', { name: 'Press de banca' }))
+    expect(ej.getByText('10 reps')).toBeInTheDocument()
+    expect(ej.getByText('20 kg × 8')).toBeInTheDocument()
+    expect(ej.queryByText(/–/)).toBeNull()
+    const resumen = within(screen.getByRole('region', { name: 'Resumen del entrenamiento' }))
+    expect(resumen.queryByText('Volumen total')).toBeNull()
+    expect(resumen.getByText('Series')).toBeInTheDocument()
+  })
+
   it('borra un entrenamiento con confirmación y vuelve a la lista', async () => {
     const { llamadas } = api()
     verApp('/historial/7')
