@@ -127,7 +127,7 @@ export function Clase() {
     }
   }, [youtubeId, sinInternet, alEstado, alError, parar])
 
-  const volver = () => navigate(location.key === 'default' ? '/entrenar' : -1)
+  const volver = () => { if (location.key === 'default') navigate('/entrenar'); else navigate(-1) }
 
   if (isLoading) return <p className="bloque__ayuda" role="status">Cargando…</p>
   if (!clase) {

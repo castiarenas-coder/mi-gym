@@ -86,11 +86,5 @@ Para probar en la PC y en el celular antes de dar la función por cerrada. Marc�
 | `npm test` (servidor) | 509 pasaron, 0 fallaron (50 s) |
 | `npm --prefix client test` | 37 archivos, 300 pruebas pasaron, 0 fallaron (240 s); sin fallas intermitentes en esta corrida |
 | `npx tsc --noEmit` (client) | sin salida, pero **no verifica nada**: el `tsconfig.json` raíz solo usa referencias; el chequeo real es `tsc -b` |
-| `npm run build` (raíz) | **FALLA** en `tsc -b` con 9 errores de tipos (ver abajo); `vite build` no llega a correr |
-
-Errores de `tsc -b` pendientes de corregir:
-
-- `client/src/lib/nativo.test.ts` (8 errores): los mocks de `Nativo` no incluyen la propiedad nueva `pantallaEncendida`.
-- `client/src/pages/Clase.tsx` línea 130: `navigate(location.key === 'default' ? '/entrenar' : -1)` mezcla `string | number` y TypeScript no encuentra una sobrecarga válida.
-
-Hasta corregir esto el build de producción (y el APK, que arranca con `npm run build`) no se genera.
+| `npm run build` (raíz) | OK: `tsc -b` sin errores y `vite build` genera `client/dist` (corregidos 9 errores de tipos: mocks de `Nativo` sin `pantallaEncendida` en `nativo.test.ts` y el `navigate` de `Clase.tsx`) |
+| `npm --prefix client test -- nativo Clase` | 4 archivos, 44 pruebas pasaron |

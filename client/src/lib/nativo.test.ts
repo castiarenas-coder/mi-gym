@@ -16,7 +16,7 @@ describe('puente nativo', () => {
     const iniciarCarrera = vi.fn(() => 'ok')
     window.RumboNativo = {
       disponible: () => JSON.stringify({ gps: true, permiso: 'concedido' }),
-      pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(),
+      pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pantallaEncendida: vi.fn(),
       iniciarCarrera, pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => JSON.stringify(estado),
     }
     const p = puente()!
@@ -27,7 +27,7 @@ describe('puente nativo', () => {
   })
 
   it('terminar() devuelve el id, o null con texto vacío', () => {
-    const base = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), estado: () => '{}' }
+    const base = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pantallaEncendida: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), estado: () => '{}' }
     window.RumboNativo = { ...base, terminar: () => JSON.stringify({ id: 'xyz' }) }
     expect(puente()!.terminar()).toBe('xyz')
     window.RumboNativo = { ...base, terminar: () => '' }
@@ -35,7 +35,7 @@ describe('puente nativo', () => {
   })
 
   it('con texto vacío o roto, disponible() y estado() no tiran: dan un estado inactivo', () => {
-    window.RumboNativo = { disponible: () => '', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '' }
+    window.RumboNativo = { disponible: () => '', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pantallaEncendida: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '' }
     const p = puente()!
     expect(p.estado().fase).toBe('inactiva')
     expect(p.disponible()).toEqual({ gps: false, permiso: 'pendiente' })
@@ -45,7 +45,7 @@ describe('puente nativo', () => {
   })
 
   it('iniciar() con un valor inesperado da error', () => {
-    const base = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '{}' }
+    const base = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pantallaEncendida: vi.fn(), pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '{}' }
     window.RumboNativo = { ...base, iniciarCarrera: () => '' }
     expect(puente()!.iniciar(config)).toBe('error')
     window.RumboNativo = { ...base, iniciarCarrera: () => 'ya_hay_una' }
@@ -61,7 +61,7 @@ describe('usePuente', () => {
   it('vuelve a detectar el puente cuando llega el evento nativo', () => {
     const { result } = renderHook(() => usePuente())
     expect(result.current).toBeNull()
-    window.RumboNativo = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '{}' }
+    window.RumboNativo = { disponible: () => '{}', pedirPermisos: vi.fn(), abrirAjustes: vi.fn(), abrirAjustesUbicacion: vi.fn(), pantallaEncendida: vi.fn(), iniciarCarrera: () => 'ok', pausar: vi.fn(), reanudar: vi.fn(), terminar: () => '', estado: () => '{}' }
     act(() => { window.dispatchEvent(new CustomEvent(EVENTO_NATIVO, { detail: 'listo' })) })
     expect(result.current).not.toBeNull()
   })
