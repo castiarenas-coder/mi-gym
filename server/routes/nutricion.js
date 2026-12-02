@@ -7,6 +7,7 @@ import { HUECO, bloqueo, faltaCuestionario, faltantes, generarPlan, momentosVali
 
 const falla = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
 const MSG_BLOQUEO = 'Para tu caso, armá tu alimentación con un/a nutricionista matriculado/a';
+const MSG_FALTAN = 'Faltan datos para armar tu plan';
 const OBJETIVOS_NUTRI = ['bajar_grasa', 'mantener', 'ganar_musculo', 'comer_sano'];
 const DIAS_SUGERIDOS = 30;
 const numero = v => typeof v === 'number' && Number.isFinite(v);
@@ -159,6 +160,10 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const np = leerNp(req.persona);
     const bloq = bloqueo(perfil, np);
     if (bloq) return falla(res, 409, MSG_BLOQUEO, { motivo: bloq.motivo });
+    // Antes de devolver un plan guardado: el cuestionario tiene que seguir completo (por ejemplo, si el sexo
+    // cambió a mujer y falta la respuesta de embarazo). La fila no se borra.
+    const faltaQ = faltaCuestionario(perfil, np);
+    if (faltaQ.length) return falla(res, 400, MSG_FALTAN, { faltan: [...faltantes(perfil, peso_kg), ...faltaQ] });
     const previo = leerPlan(req.persona, semana);
     if (previo && !regenerar) return res.json(planDeFila(previo));
 
@@ -166,7 +171,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const semilla = previo ? previo.semilla + 1 : 0;
     const plan = generarPlan({ perfil, peso_kg, np, catalogo, uidPersona: uid, semana, semilla });
     if (plan.bloqueado) return falla(res, 409, MSG_BLOQUEO, { motivo: plan.bloqueado.motivo });
-    if (plan.faltan) return falla(res, 400, 'Faltan datos para armar tu plan', { faltan: plan.faltan });
+    if (plan.faltan) return falla(res, 400, MSG_FALTAN, { faltan: plan.faltan });
 
     const contenido = JSON.stringify({ dias: plan.dias, aflojado: plan.aflojado, avisos: plan.avisos });
     const generado = marca();
@@ -186,8 +191,11 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const fila = leerPlan(req.persona, req.params.semana);
     if (!fila) return falla(res, 404, 'No hay un plan para esa semana');
     const { perfil } = perfilYPeso(req.persona);
-    const bloq = bloqueo(perfil, leerNp(req.persona));
+    const np = leerNp(req.persona);
+    const bloq = bloqueo(perfil, np);
     if (bloq) return falla(res, 409, MSG_BLOQUEO, { motivo: bloq.motivo });
+    const faltaQ = faltaCuestionario(perfil, np);
+    if (faltaQ.length) return falla(res, 400, MSG_FALTAN, { faltan: faltaQ });
     res.json(planDeFila(fila));
   });
 

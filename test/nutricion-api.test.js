@@ -142,6 +142,27 @@ test('mujer sin respuesta de embarazo: faltan embarazo y 400; al responder, 201'
   assert.equal((await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } })).status, 201);
 });
 
+test('plan guardado y después falta embarazo: GET y POST sin regenerar responden 400 y la fila sigue', async () => {
+  const id = await nueva('Plan viejo');
+  await api(id, '/api/perfil', { method: 'PUT', body: { altura_cm: 170, edad: 30, sexo: 'hombre', actividad: 'moderado' } });
+  await peso(id, 70);
+  const { embarazo, ...sinEmbarazo } = DATOS;
+  assert.equal(embarazo, false);
+  await cuestionario(id, sinEmbarazo);
+  assert.equal((await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } })).status, 201);
+  await api(id, '/api/perfil', { method: 'PUT', body: { sexo: 'mujer' } });
+  const g = await api(id, `/api/nutricion/planes/${LUNES}`);
+  assert.equal(g.status, 400);
+  assert.deepEqual(g.json.faltan, ['embarazo']);
+  assert.match(g.json.error, /\S/);
+  const p = await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } });
+  assert.equal(p.status, 400);
+  assert.deepEqual(p.json.faltan, ['embarazo']);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_planes WHERE persona_id = ?').get(id).n, 1);
+  await cuestionario(id, { ...sinEmbarazo, embarazo: false });
+  assert.equal((await api(id, `/api/nutricion/planes/${LUNES}`)).status, 200);
+});
+
 test('plan generado y guardado; el segundo POST devuelve el mismo; regenerar cambia la semilla en la misma fila', async () => {
   const id = await listo('Plan');
   const a = await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } });
