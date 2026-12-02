@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Settings } from 'lucide-react'
 import { AvatarPersona } from '../components/AvatarPersona'
@@ -29,7 +30,9 @@ export function Layout() {
         </nav>
       </div>
       <main className="contenido">
-        <Outlet />
+        <Suspense fallback={<p className="aviso">Cargando…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

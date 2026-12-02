@@ -1,23 +1,27 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { Layout } from './app/Layout'
 import { ProveedorPersona } from './app/PersonaContext'
 import { SECCIONES } from './app/rutas'
-import { Ajustes } from './pages/Ajustes'
-import { AdminClases } from './pages/AdminClases'
-import { Clase } from './pages/Clase'
-import { Correr } from './pages/Correr'
-import { CarreraDetalle } from './pages/correr/CarreraDetalle'
-import { CarreraEnCurso } from './pages/correr/CarreraEnCurso'
-import { HistorialCarreras } from './pages/correr/HistorialCarreras'
-import { Ejercicio } from './pages/Ejercicio'
-import { Ejercicios } from './pages/Ejercicios'
 import { Entrenar } from './pages/Entrenar'
-import { Historial, HistorialDetalle } from './pages/Historial'
 import { Inicio } from './pages/Inicio'
-import { Progreso } from './pages/Progreso'
 import { Proximamente } from './pages/Proximamente'
-import { Rutina } from './pages/Rutina'
-import { Rutinas } from './pages/Rutinas'
+
+// Las páginas que no son de todos los días se bajan recién cuando se abren.
+const Ajustes = lazy(() => import('./pages/Ajustes').then(m => ({ default: m.Ajustes })))
+const AdminClases = lazy(() => import('./pages/AdminClases').then(m => ({ default: m.AdminClases })))
+const Clase = lazy(() => import('./pages/Clase').then(m => ({ default: m.Clase })))
+const Correr = lazy(() => import('./pages/Correr').then(m => ({ default: m.Correr })))
+const CarreraDetalle = lazy(() => import('./pages/correr/CarreraDetalle').then(m => ({ default: m.CarreraDetalle })))
+const CarreraEnCurso = lazy(() => import('./pages/correr/CarreraEnCurso').then(m => ({ default: m.CarreraEnCurso })))
+const HistorialCarreras = lazy(() => import('./pages/correr/HistorialCarreras').then(m => ({ default: m.HistorialCarreras })))
+const Ejercicio = lazy(() => import('./pages/Ejercicio').then(m => ({ default: m.Ejercicio })))
+const Ejercicios = lazy(() => import('./pages/Ejercicios').then(m => ({ default: m.Ejercicios })))
+const Progreso = lazy(() => import('./pages/Progreso').then(m => ({ default: m.Progreso })))
+const Rutina = lazy(() => import('./pages/Rutina').then(m => ({ default: m.Rutina })))
+const Rutinas = lazy(() => import('./pages/Rutinas').then(m => ({ default: m.Rutinas })))
+const Historial = lazy(() => import('./pages/Historial').then(m => ({ default: m.Historial })))
+const HistorialDetalle = lazy(() => import('./pages/Historial').then(m => ({ default: m.HistorialDetalle })))
 
 const PROXIMAS = SECCIONES.filter(s => !['/', '/ejercicios', '/rutinas', '/entrenar', '/correr', '/progreso'].includes(s.ruta))
 
