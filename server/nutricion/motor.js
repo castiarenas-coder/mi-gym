@@ -1,7 +1,8 @@
 // Motor de nutrición, parte 1: objetivos de calorías y reparto por comida. Funciones puras, sin base.
-import { bmr, tdee, macros } from '../calculos.js';
+import { bmr, tdee, macros, ACTIVIDADES, SEXOS } from '../calculos.js';
 
 const KCAL_KG = 7700;
+const RITMOS = [0, 0.25, 0.5];
 const ORDEN = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
 // Entrenar: posición del hueco en el orden de momentos (cuántos momentos quedan antes de él).
 const HUECO = { manana: 1, mediodia: 2, tarde: 3, noche: 4 };
@@ -36,8 +37,8 @@ export function faltantes(perfil, peso_kg) {
   const f = [];
   if (!pos(p.altura_cm)) f.push('altura');
   if (!pos(p.edad)) f.push('edad');
-  if (p.sexo !== 'hombre' && p.sexo !== 'mujer') f.push('sexo');
-  if (!p.actividad) f.push('actividad');
+  if (!SEXOS.includes(p.sexo)) f.push('sexo');
+  if (!Object.hasOwn(ACTIVIDADES, p.actividad)) f.push('actividad');
   if (!pos(peso_kg)) f.push('peso');
   return f;
 }
@@ -50,8 +51,9 @@ export function objetivos(perfil, peso_kg, np) {
   const mant = tdee(basal, perfil.actividad);
   if (basal === null || mant === null) return null;
 
-  // Ritmo en kg/semana, con tope del 1 % del peso. Al subir, sin ritmo elegido se usa 0,25.
-  const pedido = nro(d.ritmo) ? d.ritmo : objetivo === 'subir' ? 0.25 : 0;
+  // Ritmo en kg/semana: solo 0, 0,25 o 0,5 son válidos (otro valor o ausente = 0,25; 0 = sin ajuste).
+  // Tope: 1 % del peso. Mantener ignora el ritmo.
+  const pedido = RITMOS.includes(d.ritmo) ? d.ritmo : 0.25;
   const ritmo = Math.min(pedido, peso_kg * 0.01);
   const ajuste = (ritmo * KCAL_KG) / 7;
 
@@ -59,8 +61,9 @@ export function objetivos(perfil, peso_kg, np) {
   let kcal = mant;
   if (objetivo === 'bajar') kcal = mant - ajuste;
   else if (objetivo === 'subir') kcal = mant + ajuste;
-  kcal = Math.max(piso, Math.round(kcal));
+  kcal = Math.round(kcal);
   if (objetivo === 'subir') kcal = Math.min(kcal, mant + 500);
+  kcal = Math.max(piso, kcal);
 
   const m = macros({ kcal, peso_kg, objetivo });
   if (!m) return null;
@@ -79,7 +82,7 @@ export function objetivos(perfil, peso_kg, np) {
  * de a un punto, sale de las primeras en el orden del día). Si falta un lado, ese ajuste se omite.
  */
 export function reparto(momentos, entreno) {
-  const lista = [...momentos].sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
+  const lista = [...new Set(momentos)].filter(m => ORDEN.includes(m)).sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
   const n = lista.length;
   const base = TABLAS[n] ?? lista.map((_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0));
   const pct = [...base];

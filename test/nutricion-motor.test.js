@@ -52,14 +52,15 @@ test('objetivos y faltantes con datos incompletos', () => {
   assert.deepEqual(faltantes(perfil, 60), []);
 });
 
+const M = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
 const suma = r => r.reduce((a, x) => a + x.pct, 0);
 test('reparto sin entrenamiento', () => {
   const r = reparto(['desayuno', 'almuerzo', 'merienda', 'cena'], null);
   assert.deepEqual(r.map(x => x.pct), [25, 35, 15, 25]);
   assert.ok(r.every(x => x.marca === null));
-  assert.deepEqual(reparto(['a', 'b', 'c'], null).map(x => x.pct), [30, 40, 30]);
-  assert.deepEqual(reparto(['a', 'b', 'c', 'd', 'e'], null).map(x => x.pct), [20, 10, 30, 15, 25]);
-  assert.deepEqual(reparto(['a', 'b', 'c', 'd', 'e', 'f'], null).map(x => x.pct), [20, 10, 30, 15, 20, 5]);
+  assert.deepEqual(reparto(M.slice(0, 3), null).map(x => x.pct), [30, 40, 30]);
+  assert.deepEqual(reparto(M.slice(0, 5), null).map(x => x.pct), [20, 10, 30, 15, 25]);
+  assert.deepEqual(reparto(M, null).map(x => x.pct), [20, 10, 30, 15, 20, 5]);
 });
 
 test('reparto con entrenamiento a la tarde', () => {
@@ -87,4 +88,54 @@ test('reparto: sumas, un solo lado y redondeo determinista', () => {
   assert.deepEqual(u.map(x => [x.pct, x.marca]), [[27, null], [38, null], [35, 'antes']]);
   // sin entrenamiento valido: sigue sumando 100
   assert.equal(suma(reparto(['desayuno', 'almuerzo'], 'manana')), 100);
+});
+
+test('objetivos: bajar por encima del piso usa tdee - ritmo*7700/7', () => {
+  const h = { altura_cm: 180, edad: 35, sexo: 'hombre', actividad: 'moderado' };
+  const b = bmr({ peso_kg: 95, ...h });
+  const t = tdee(b, 'moderado');
+  const piso = Math.max(1500, b);
+  assert.ok(Math.round(t - 550) > piso);
+  assert.equal(objetivos(h, 95, np()).kcal, Math.round(t - 0.5 * 7700 / 7));
+  assert.equal(objetivos(h, 95, np({ ritmo: 0.25 })).kcal, Math.round(t - 0.25 * 7700 / 7));
+});
+
+test('objetivos: el tope del 1 % del peso se nota sobre el piso', () => {
+  const h = { altura_cm: 180, edad: 25, sexo: 'hombre', actividad: 'muy_intenso' };
+  const b = bmr({ peso_kg: 45, ...h });
+  const t = tdee(b, 'muy_intenso');
+  assert.ok(t - 550 > Math.max(1500, b)); // sin tope se vería 0,5 -> 550
+  assert.equal(objetivos(h, 45, np()).kcal, Math.round(t - 0.45 * 7700 / 7));
+});
+
+test('objetivos: ritmo 0 = sin ajuste, invalido o ausente = 0,25, mantener lo ignora', () => {
+  const h = { altura_cm: 180, edad: 35, sexo: 'hombre', actividad: 'moderado' };
+  const t = tdee(bmr({ peso_kg: 95, ...h }), 'moderado');
+  assert.equal(objetivos(h, 95, np({ ritmo: 0 })).kcal, t);
+  assert.equal(objetivos(h, 95, np({ objetivo: 'ganar_musculo', ritmo: 0 })).kcal, t);
+  const def = Math.round(t - 0.25 * 7700 / 7);
+  for (const r of [undefined, -1, 0.3, '0.5', NaN]) assert.equal(objetivos(h, 95, np({ ritmo: r })).kcal, def);
+  assert.equal(objetivos(h, 95, np({ objetivo: 'ganar_musculo', ritmo: undefined })).kcal, Math.round(t + 0.25 * 7700 / 7));
+  for (const o of ['mantener', 'comer_sano']) assert.equal(objetivos(h, 95, np({ objetivo: o, ritmo: 0.5 })).kcal, t);
+});
+
+test('faltantes: actividad o sexo desconocidos cuentan como faltantes', () => {
+  assert.deepEqual(faltantes({ ...perfil, actividad: 'loco' }, 60), ['actividad']);
+  assert.deepEqual(faltantes({ ...perfil, sexo: 'x' }, 60), ['sexo']);
+  assert.equal(objetivos({ ...perfil, actividad: 'loco' }, 60, np()), null);
+});
+
+test('reparto: entrada desordenada, duplicada o desconocida', () => {
+  const r = reparto(['cena', 'desayuno', 'merienda', 'desayuno', 'zzz', 'almuerzo'], null);
+  assert.deepEqual(r.map(x => [x.momento, x.pct]), [['desayuno', 25], ['almuerzo', 35], ['merienda', 15], ['cena', 25]]);
+});
+
+test('reparto: entrenar a la manana y al mediodia', () => {
+  const m = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena'];
+  const a = reparto(m, 'manana');
+  assert.deepEqual(a.map(x => x.marca), ['antes', 'despues', null, null, null]);
+  assert.equal(suma(a), 100);
+  const b = reparto(m, 'mediodia');
+  assert.deepEqual(b.map(x => x.marca), [null, 'antes', 'despues', null, null]);
+  assert.equal(suma(b), 100);
 });
