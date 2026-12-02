@@ -159,6 +159,7 @@ If Not Arriba(puerto) Then
     env("MI_GYM_DATA") = datos
     env("MI_GYM_IMG") = app & "\catalogo\img"
     env("MI_GYM_CATALOGO") = app & "\catalogo"
+    env("MI_GYM_IMG_ALIMENTOS") = app & "\alimentos\img"
     env("MI_GYM_INSTALADO") = "1"
     sh.CurrentDirectory = app
     Dim cmd

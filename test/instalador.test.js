@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { icoDesdePngs, entradaDeNode, sha256Archivo, verificarSha256, crearIcono, rutaIscc } from '../scripts/instalador.js';
+import { icoDesdePngs, entradaDeNode, sha256Archivo, verificarSha256, crearIcono, rutaIscc, copiarAlimentos } from '../scripts/instalador.js';
 
 const SHASUMS = `aaa111  node-v22.99.1-darwin-arm64.tar.gz
 ${'ab'.repeat(32)}  node-v22.99.1-win-x64.zip
@@ -61,4 +61,17 @@ test('rutaIscc respeta la variable ISCC y si no busca Inno Setup 6', () => {
   const r = rutaIscc({ LOCALAPPDATA: 'C:\L' }, p => p.startsWith('C:\L'));
   assert.ok(r.endsWith('ISCC.exe') && r.includes('Inno Setup 6'));
   assert.throws(() => rutaIscc({}, () => false), /Inno Setup/);
+});
+
+test('copiarAlimentos lleva dist-alimentos a staging/alimentos y falla si falta', () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-ali-'));
+  const staging = path.join(raiz, 'staging');
+  assert.throws(() => copiarAlimentos(raiz, staging), /importar-fotos-alimentos/);
+  fs.mkdirSync(path.join(raiz, 'dist-alimentos', 'img'), { recursive: true });
+  fs.writeFileSync(path.join(raiz, 'dist-alimentos', 'img', 'a.webp'), 'x');
+  fs.writeFileSync(path.join(raiz, 'dist-alimentos', 'creditos.json'), '[]');
+  copiarAlimentos(raiz, staging);
+  assert.equal(fs.readFileSync(path.join(staging, 'alimentos', 'img', 'a.webp'), 'utf8'), 'x');
+  assert.ok(fs.existsSync(path.join(staging, 'alimentos', 'creditos.json')));
+  fs.rmSync(raiz, { recursive: true, force: true });
 });

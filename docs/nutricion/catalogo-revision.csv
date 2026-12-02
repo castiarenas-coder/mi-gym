@@ -1,7 +1,7 @@
 ﻿id;nombre;grupo;porcion;g;kcal;prot;carb;grasa;tags;alergenos;fdc_id;revisar;foto_commons
 arroz-blanco;Arroz blanco (cocido);cereales;1 taza;160;130;2,69;28,17;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;168878;;https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg
 arroz-integral;Arroz integral (cocido);cereales;1 taza;160;123;2,74;25,58;0,97;vegano,vegetariano,sin_tacc,sin_lactosa;;169704;;https://commons.wikimedia.org/wiki/File:Par_cooked_brown_rice_-_stonesoup_cropped.jpg
-fideos-cocidos;Fideos cocidos;cereales;1 taza;140;158;5,8;30,9;0,93;vegano,vegetariano,sin_lactosa;gluten;169737;;https://commons.wikimedia.org/wiki/File:Spaghetti_pasta_as_food.jpg
+fideos-cocidos;Fideos cocidos;cereales;1 taza;140;158;5,8;30,9;0,93;vegano,vegetariano,sin_lactosa;gluten;169737;;https://commons.wikimedia.org/wiki/File:Spaghetti_and_Egg.jpg
 avena;Avena arrollada (cruda);cereales;1 cucharada sopera;10;379;13,15;67,7;6,52;vegano,vegetariano,sin_lactosa;gluten;173904;;https://commons.wikimedia.org/wiki/File:Rolled_oats.jpg
 harina-trigo;Harina de trigo 000;cereales;1 cucharada sopera;10;364;10,33;76,31;0,98;vegano,vegetariano,sin_lactosa;gluten;168894;;https://commons.wikimedia.org/wiki/File:All-Purpose_Flour_(4107895947).jpg
 pan-frances;Pan francés (miñón);cereales;1 miñón;40;266;8,85;49,4;3,33;vegano,vegetariano,sin_lactosa;gluten;174924;;https://commons.wikimedia.org/wiki/File:Fresh_made_bread_09.jpg
@@ -14,16 +14,16 @@ pan-sin-tacc;Pan sin TACC (lactal);cereales;1 rebanada;30;260;3;45;7;vegetariano
 copos-maiz;Copos de maíz;cereales;1 taza;30;375;7;84;1;vegano,vegetariano,sin_lactosa;gluten;;si;
 tapa-tarta;Tapa de tarta;cereales;1 tapa;180;330;7;50;11;vegetariano;gluten,huevo,leche;;si;https://commons.wikimedia.org/wiki/File:Flaky_Vegan_Pie_Crust_(4277580052).jpg
 tapa-empanada;Tapa de empanada;cereales;1 tapa;45;330;7;50;11;vegetariano;gluten,huevo,leche;;si;
-pan-rallado;Pan rallado;cereales;1 cucharada sopera;10;375;12;72;4;vegano,vegetariano,sin_lactosa;gluten;;si;https://commons.wikimedia.org/wiki/File:Breadcrumb.jpg
+pan-rallado;Pan rallado;cereales;1 cucharada sopera;10;375;12;72;4;vegano,vegetariano,sin_lactosa;gluten;;si;https://commons.wikimedia.org/wiki/File:Bread_Crumbs_in_Bowl.jpg
 nioquis;Ñoquis de papa (cocidos);cereales;1 plato;200;130;3;27;0,6;vegetariano;gluten,huevo,leche;;si;https://commons.wikimedia.org/wiki/File:Gnocchi_di_ricotta_burro_e_salvia.jpg
 pan-hamburguesa;Pan de hamburguesa;cereales;1 unidad;50;270;9;49;4;vegetariano;gluten,huevo,leche,soja;;si;
-granola;Granola;cereales;3 cucharadas soperas;30;430;9;65;15;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;https://commons.wikimedia.org/wiki/File:Granola_b.JPG
+granola;Granola;cereales;3 cucharadas soperas;30;430;9;65;15;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;https://commons.wikimedia.org/wiki/File:Granola_Honey_and_Vanilla.jpg
 barra-cereal;Barra de cereal;cereales;1 barra;25;400;6;70;11;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;
 lentejas-cocidas;Lentejas (cocidas);legumbres;1 taza;200;116;9,02;20,13;0,38;vegano,vegetariano,sin_tacc,sin_lactosa;;172421;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Cooked_Lentils_with_Caramelized_Onions.jpg
 garbanzos-cocidos;Garbanzos (cocidos);legumbres;1 taza;165;164;8,86;27,42;2,59;vegano,vegetariano,sin_tacc,sin_lactosa;;173757;;https://commons.wikimedia.org/wiki/File:Chickpeas_-_The_Coconut_Island_2025-10-05.jpg
 porotos-negros;Porotos negros (cocidos);legumbres;1 taza;170;132;8,86;23,71;0,54;vegano,vegetariano,sin_tacc,sin_lactosa;;173735;;
 porotos-pintos;Porotos pintos (cocidos);legumbres;1 taza;170;143;9,01;26,22;0,65;vegano,vegetariano,sin_tacc,sin_lactosa;;175200;;
-tofu;Tofu firme;legumbres;1 porción;100;144;17,27;2,78;8,72;vegano,vegetariano,sin_tacc,sin_lactosa;soja;172475;;https://commons.wikimedia.org/wiki/File:Milk_tofu.JPG
+tofu;Tofu firme;legumbres;1 porción;100;144;17,27;2,78;8,72;vegano,vegetariano,sin_tacc,sin_lactosa;soja;172475;;https://commons.wikimedia.org/wiki/File:Japanese_SilkyTofu_(Kinugoshi_Tofu).JPG
 hamburguesa-lentejas;Hamburguesa de lentejas;legumbres;1 hamburguesa;100;150;8;20;4;vegetariano;gluten,huevo;;si;
 milanesa-soja;Milanesa de soja;legumbres;1 milanesa;100;180;12;18;6;vegetariano;gluten,huevo,soja;;si;
 zapallito;Zapallito (zucchini);verduras;1 unidad mediana;200;17;1,21;3,11;0,32;vegano,vegetariano,sin_tacc,sin_lactosa;;169291;;https://commons.wikimedia.org/wiki/File:Calabac%C3%ADn,_M%C3%BAnich,_Alemania,_2013-03-30,_DD_01.JPG
@@ -33,15 +33,15 @@ brocoli;Brócoli;verduras;1 taza;90;34;2,82;6,64;0,37;vegano,vegetariano,sin_tac
 coliflor;Coliflor;verduras;1 taza;100;25;1,92;4,97;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;169986;;https://commons.wikimedia.org/wiki/File:Brassica_oleracea_var._botrytis_(Coliflor).jpg
 repollo;Repollo;verduras;1 taza;90;25;1,28;5,8;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;169975;;
 remolacha;Remolacha;verduras;1 unidad mediana;80;43;1,61;9,56;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;169145;;https://commons.wikimedia.org/wiki/File:Beetroots_in_a_basket.jpg
-pepino;Pepino;verduras;1 unidad mediana;200;15;0,65;3,63;0,11;vegano,vegetariano,sin_tacc,sin_lactosa;;168409;;https://commons.wikimedia.org/wiki/File:Cucumber_in_jaffna.JPG
+pepino;Pepino;verduras;1 unidad mediana;200;15;0,65;3,63;0,11;vegano,vegetariano,sin_tacc,sin_lactosa;;168409;;https://commons.wikimedia.org/wiki/File:Cucumber,_01.jpg
 morron-rojo;Morrón rojo;verduras;1 unidad mediana;120;26;0,99;6,03;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;170108;;https://commons.wikimedia.org/wiki/File:Baby_Bell_pepper_Capsicum_annuum_3.jpg
-morron-verde;Morrón verde;verduras;1 unidad mediana;120;20;0,86;4,64;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;170427;;https://commons.wikimedia.org/wiki/File:Pepper_No._30.jpg
+morron-verde;Morrón verde;verduras;1 unidad mediana;120;20;0,86;4,64;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;170427;;https://commons.wikimedia.org/wiki/File:Green_bell_peppers.jpg
 ajo;Ajo;verduras;1 diente;3;149;6,36;33,06;0,5;vegano,vegetariano,sin_tacc,sin_lactosa;;169230;;https://commons.wikimedia.org/wiki/File:Garlic_bulbs_and_cloves.jpg
 zanahoria;Zanahoria;verduras;1 unidad mediana;70;41;0,93;9,58;0,24;vegano,vegetariano,sin_tacc,sin_lactosa;;170393;;https://commons.wikimedia.org/wiki/File:Carrots_of_many_colors.jpg
 cebolla;Cebolla;verduras;1 unidad mediana;110;40;1,1;9,34;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;170000;;https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg
 lechuga;Lechuga;verduras;1 plato de hojas;50;17;1,23;3,29;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;169247;;https://commons.wikimedia.org/wiki/File:Lactuca_sativa_'Ashbrook'.jpg
 espinaca;Espinaca;verduras;1 taza;30;23;2,86;3,63;0,39;vegano,vegetariano,sin_tacc,sin_lactosa;;168462;;https://commons.wikimedia.org/wiki/File:Spinacia_oleracea_Spinazie_bloeiend.jpg
-acelga;Acelga;verduras;1 taza;40;19;1,8;3,74;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;169991;;https://commons.wikimedia.org/wiki/File:Bl%C3%A4tter_vom_Roten_Mangold_(Chard).jpg
+acelga;Acelga;verduras;1 taza;40;19;1,8;3,74;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;169991;;https://commons.wikimedia.org/wiki/File:M%C3%BCnster,_Botanischer_Garten,_Mangold_--_2019_--_7369.jpg
 chauchas;Chauchas;verduras;1 taza;110;31;1,83;6,97;0,22;vegano,vegetariano,sin_tacc,sin_lactosa;;169961;;https://commons.wikimedia.org/wiki/File:Four_Different_Varieties_of_Green_Beans_(Phaseolus_vulgaris).jpg
 arvejas;Arvejas (frescas);verduras;1/2 taza;80;81;5,42;14,45;0,4;vegano,vegetariano,sin_tacc,sin_lactosa;;170419;;https://commons.wikimedia.org/wiki/File:India_-_Varanasi_green_peas_-_2714.jpg
 champinones;Champiñones;verduras;1 taza;70;22;3,09;3,26;0,34;vegano,vegetariano,sin_tacc,sin_lactosa;;169251;;
@@ -61,11 +61,11 @@ pera;Pera;frutas;1 unidad mediana;180;57;0,36;15,23;0,14;vegano,vegetariano,sin_
 durazno;Durazno;frutas;1 unidad mediana;150;39;0,91;9,54;0,25;vegano,vegetariano,sin_tacc,sin_lactosa;;169928;;https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg
 frutillas;Frutillas;frutas;1 taza;150;32;0,67;7,68;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;167762;;https://commons.wikimedia.org/wiki/File:Garden_strawberry_(Fragaria_%C3%97_ananassa)_halved.jpg
 uvas;Uvas;frutas;1 racimo chico;120;67;0,63;17,15;0,35;vegano,vegetariano,sin_tacc,sin_lactosa;;174682;;https://commons.wikimedia.org/wiki/File:Grapes,_Dry_Creek_Valley-7705.jpg
-sandia;Sandía;frutas;1 taza en cubos;150;30;0,61;7,55;0,15;vegano,vegetariano,sin_tacc,sin_lactosa;;167765;;https://commons.wikimedia.org/wiki/File:Citrullus_lanatus_03.JPG
+sandia;Sandía;frutas;1 taza en cubos;150;30;0,61;7,55;0,15;vegano,vegetariano,sin_tacc,sin_lactosa;;167765;;https://commons.wikimedia.org/wiki/File:Sliced_Watermelon.jpg
 limon;Limón;frutas;1 unidad;60;29;1,1;9,32;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;167746;;https://commons.wikimedia.org/wiki/File:Lemon.jpg
 kiwi;Kiwi;frutas;1 unidad;70;61;1,14;14,66;0,52;vegano,vegetariano,sin_tacc,sin_lactosa;;168153;;https://commons.wikimedia.org/wiki/File:Kiwi_(Actinidia_chinensis)_1_Luc_Viatour.jpg
 anana;Ananá;frutas;1 rodaja;80;50;0,54;13,12;0,12;vegano,vegetariano,sin_tacc,sin_lactosa;;169124;;https://commons.wikimedia.org/wiki/File:AnanasComosusOnPlant.jpg
-melon;Melón;frutas;1 taza en cubos;160;34;0,84;8,16;0,19;vegano,vegetariano,sin_tacc,sin_lactosa;;169092;;https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._cantalupensis_Early_Frame_Prescott_0zz.jpg
+melon;Melón;frutas;1 taza en cubos;160;34;0,84;8,16;0,19;vegano,vegetariano,sin_tacc,sin_lactosa;;169092;;https://commons.wikimedia.org/wiki/File:Cantaloupe_(4966163698).jpg
 ciruela;Ciruela;frutas;1 unidad;65;46;0,7;11,42;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;169949;;https://commons.wikimedia.org/wiki/File:Plums.jpg
 palta;Palta;frutas;1/2 unidad;70;160;2;8,53;14,66;vegano,vegetariano,sin_tacc,sin_lactosa;;171705;;https://commons.wikimedia.org/wiki/File:Avocado_Hass_-_single_and_halved.jpg
 pasas-uva;Pasas de uva;frutas;1 cucharada sopera;15;320;3;79;0,5;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;https://commons.wikimedia.org/wiki/File:Raisins_01.jpg
@@ -87,13 +87,13 @@ pollo-pechuga;Pechuga de pollo (cocida);carnes;1 pechuga chica;120;165;31,02;0;3
 carne-picada;Carne picada (cocida);carnes;1 porción;100;250;25,93;0;15,41;sin_tacc,sin_lactosa;;174032;;
 nalga;Nalga magra (cocida);carnes;1 bife chico;120;190;36,1;0;4;sin_tacc,sin_lactosa;;170236;;https://commons.wikimedia.org/wiki/File:Grilled_beef_steak_in_Cala_P%C3%AD,_Mallorca,_Spain.jpg
 cerdo-lomo;Solomillo de cerdo (cocido);carnes;1 porción;120;187;30,4;0;6,33;sin_tacc,sin_lactosa;;168313;;
-merluza;Merluza (filet crudo);carnes;1 filet;150;82;17,81;0;0,67;sin_tacc,sin_lactosa;pescado;171955;si;https://commons.wikimedia.org/wiki/File:Hake_fillet.jpg
+merluza;Merluza (filet crudo);carnes;1 filet;150;82;17,81;0;0,67;sin_tacc,sin_lactosa;pescado;171955;si;https://commons.wikimedia.org/wiki/File:Seehecht_in_Spinat-Sahne-So%C3%9Fe_aus_dem_Ofen_mit_knusprigen_Kartoffelspalten_in_Tauberbischofsheim_2.jpg
 salmon;Salmón (cocido);carnes;1 filet;120;206;22,1;0;12,35;sin_tacc,sin_lactosa;pescado;175168;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Salmon_Fillet_with_Green_Chili_and_Garlic.jpg
 atun;Atún al natural (escurrido);carnes;1 lata chica;120;116;25,5;0;0,82;sin_tacc,sin_lactosa;pescado;171986;;
 jamon-cocido;Jamón cocido;carnes;2 fetas;40;110;17;1;4;sin_tacc,sin_lactosa;;;si;
-huevo;Huevo;huevos;1 unidad;50;143;12,56;0,72;9,51;vegetariano,sin_tacc,sin_lactosa;huevo;171287;;https://commons.wikimedia.org/wiki/File:Chicken_Egg_without_Eggshell_5859.jpg
+huevo;Huevo;huevos;1 unidad;50;143;12,56;0,72;9,51;vegetariano,sin_tacc,sin_lactosa;huevo;171287;;https://commons.wikimedia.org/wiki/File:Hard_boiled_eggs_for_thit_heo_kho,_peeled.jpg
 aceite-oliva;Aceite de oliva;aceites;1 cucharadita;5;884;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171413;;
-aceite-maiz;Aceite de maíz;aceites;1 cucharadita;5;900;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171029;;https://commons.wikimedia.org/wiki/File:Corn_oil_(mais).jpg
+aceite-maiz;Aceite de maíz;aceites;1 cucharadita;5;900;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171029;;https://commons.wikimedia.org/wiki/File:Cooking_oil.jpg
 mayonesa;Mayonesa;aceites;1 cucharada sopera;15;680;0,96;0,57;74,85;vegetariano,sin_tacc,sin_lactosa;huevo;171009;;https://commons.wikimedia.org/wiki/File:Mayonnaise_(1).jpg
 almendras;Almendras;frutos_secos;1 puñado;25;579;21,15;21,55;49,93;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170567;;https://commons.wikimedia.org/wiki/File:Almonds_-_in_shell,_shell_cracked_open,_shelled,_blanched.jpg
 nueces;Nueces;frutos_secos;5 mitades;20;654;15,23;13,71;65,21;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170187;;https://commons.wikimedia.org/wiki/File:Juglans_regia_2009_G2.jpg
@@ -105,7 +105,7 @@ chia;Semillas de chía;frutos_secos;1 cucharada sopera;12;486;16,54;42,12;30,74;
 lino;Semillas de lino;frutos_secos;1 cucharada sopera;10;534;18,29;28,88;42,16;vegano,vegetariano,sin_tacc,sin_lactosa;;169414;;https://commons.wikimedia.org/wiki/File:Linum_usitatissimum_qtl1.jpg
 mix-frutos-secos;Mix de frutos secos;frutos_secos;1 puñado;30;610;18;20;52;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos,mani;;si;https://commons.wikimedia.org/wiki/File:Trail_Mix.JPG
 azucar;Azúcar;azucares;1 cucharadita;5;387;0;99,98;0;vegano,vegetariano,sin_tacc,sin_lactosa;;169655;;
-miel;Miel;azucares;1 cucharada sopera;21;304;0,3;82,4;0;vegetariano,sin_tacc,sin_lactosa;;169640;;https://commons.wikimedia.org/wiki/File:Three_French_monofloral_honey_jars.jpg
+miel;Miel;azucares;1 cucharada sopera;21;304;0,3;82,4;0;vegetariano,sin_tacc,sin_lactosa;;169640;;https://commons.wikimedia.org/wiki/File:Pot_et_Cuill%C3%A8re_%C3%A0_miel.JPG
 chocolate-amargo;Chocolate amargo;azucares;2 cuadraditos;20;598;7,79;45,9;42,63;vegetariano,sin_tacc;leche,soja;170273;;https://commons.wikimedia.org/wiki/File:2023_Gorzka_czekolada.jpg
 mermelada;Mermelada;azucares;1 cucharada sopera;20;250;0,3;62;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
 dulce-leche;Dulce de leche;azucares;1 cucharada sopera;20;320;6;55;8;vegetariano,sin_tacc;leche;;si;https://commons.wikimedia.org/wiki/File:DulceDeLeche.jpg

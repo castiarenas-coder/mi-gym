@@ -31,7 +31,7 @@ export function direccionesLan(port) {
     .map(i => `http://${i.address}:${port}`);
 }
 
-export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, carrerasDir = null, alImportarCarreras = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers, catalogoNutricion = null, creditosArchivo = null }) {
+export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, carrerasDir = null, alImportarCarreras = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers, catalogoNutricion = null, creditosArchivo = null, imgAlimentosDir = null }) {
   const comprobarActualizacion = actualizacion ?? crearComprobador({ version });
   const app = express();
   app.disable('x-powered-by');
@@ -88,6 +88,7 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe' }));
 
   if (mediaDir) app.use('/media', express.static(mediaDir, { fallthrough: false }));
+  if (imgAlimentosDir) app.use('/img-alimentos', express.static(imgAlimentosDir, { maxAge: '7d', fallthrough: false }));
   if (imgDir) app.use('/img', express.static(imgDir, { maxAge: '7d', fallthrough: false }));
 
   if (clientDir && fs.existsSync(clientDir)) {

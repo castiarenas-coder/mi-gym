@@ -1,0 +1,123 @@
+// Baja de Wikimedia Commons las fotos de alimentos y recetas listadas en server/nutricion/fotos.json,
+// verifica la licencia de cada una y las deja listas para empaquetar:
+//   npm run importar-fotos-alimentos  ->  dist-alimentos/img/<id>.webp + dist-alimentos/creditos.json
+// Solo se aceptan CC0, dominio público, CC BY y CC BY-SA. Si una foto no cumple (o el archivo no existe),
+// el script termina con error y dice qué id hay que reemplazar en fotos.json.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { conReintentos } from './importar-catalogo.js';
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const API = 'https://commons.wikimedia.org/w/api.php';
+const USER_AGENT = 'RumboFit-catalogo/1.0';
+export const ANCHO_MAX = 480;
+export const CALIDAD = 70;
+const PAUSA_MS = 1500;
+
+const valor = (v) => String(v?.value ?? '').trim();
+
+export function licenciaPermitida(ext) {
+  const nombre = valor(ext?.LicenseShortName);
+  const url = valor(ext?.LicenseUrl);
+  if (!nombre) return { ok: false, licencia: '', url };
+  const ok = /^cc0\b/i.test(nombre)
+    || /^(public domain|pd)\b/i.test(nombre) || /^pd-/i.test(nombre)
+    || /^cc[ -]by(?:[ -]sa)?[ -]\d/i.test(nombre);
+  return { ok, licencia: nombre, url };
+}
+
+const ENTIDADES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
+const limpiarHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (e) => ENTIDADES[e])
+  .replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+
+export function creditoDe(id, ext, archivo) {
+  const { licencia, url } = licenciaPermitida(ext);
+  return {
+    id,
+    autor: limpiarHtml(valor(ext?.Artist)) || 'Desconocido',
+    licencia,
+    licencia_url: url,
+    original_url: `https://commons.wikimedia.org/wiki/${encodeURI(archivo.replaceAll(' ', '_'))}`,
+    nota: 'redimensionada',
+  };
+}
+
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function pedir(url, tipo) {
+  return conReintentos(async () => {
+    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+    if (res.status === 429 || res.status >= 500) { await dormir(5000); throw new Error(`${res.status} ${url}`); }
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    return tipo === 'json' ? res.json() : Buffer.from(await res.arrayBuffer());
+  }, { intentos: 6, espera: 3000 });
+}
+
+// Datos de Commons (url de la miniatura y metadatos de licencia) de hasta 50 títulos por pedido.
+async function consultar(titulos) {
+  const mapa = new Map();
+  for (let i = 0; i < titulos.length; i += 40) {
+    const lote = titulos.slice(i, i + 40);
+    const q = new URLSearchParams({ action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '960', titles: lote.join('|'), format: 'json', redirects: '1' });
+    const json = await pedir(`${API}?${q}`, 'json');
+    const alias = new Map();
+    for (const n of [...(json.query?.normalized ?? []), ...(json.query?.redirects ?? [])]) alias.set(n.from, n.to);
+    const resuelve = (t) => { let x = t; for (let k = 0; k < 4 && alias.has(x); k++) x = alias.get(x); return x; };
+    const paginas = new Map(Object.values(json.query?.pages ?? {}).map((p) => [p.title, p]));
+    for (const t of lote) mapa.set(t, paginas.get(resuelve(t)) ?? null);
+    await dormir(PAUSA_MS);
+  }
+  return mapa;
+}
+
+export async function importarFotos({ fotos, destino, cache, convertir = true } = {}) {
+  const ids = Object.keys(fotos);
+  const info = await consultar([...new Set(ids.map((id) => fotos[id].archivo))]);
+  const fallas = [];
+  const creditos = [];
+  fs.rmSync(destino, { recursive: true, force: true });
+  fs.mkdirSync(path.join(destino, 'img'), { recursive: true });
+  fs.mkdirSync(cache, { recursive: true });
+  for (const id of ids) {
+    const archivo = fotos[id].archivo;
+    const pagina = info.get(archivo);
+    const ii = pagina?.imageinfo?.[0];
+    if (!ii || pagina.missing !== undefined) { fallas.push({ id, archivo, motivo: 'el archivo no existe en Commons' }); continue; }
+    const lic = licenciaPermitida(ii.extmetadata);
+    if (!lic.ok) { fallas.push({ id, archivo, motivo: `licencia no permitida: ${lic.licencia || 'sin licencia'}` }); continue; }
+    const crudo = path.join(cache, `${id}.img`);
+    if (!fs.existsSync(crudo)) {
+      fs.writeFileSync(crudo, await pedir(ii.thumburl ?? ii.url, 'buf'));
+      await dormir(PAUSA_MS);
+    }
+    if (convertir) {
+      try { await sharp(crudo).resize({ width: ANCHO_MAX, withoutEnlargement: true }).webp({ quality: CALIDAD }).toFile(path.join(destino, 'img', `${id}.webp`)); } catch (err) {
+        fs.rmSync(crudo, { force: true });
+        fallas.push({ id, archivo, motivo: `imagen ilegible: ${err.message}` }); continue;
+      }
+    }
+    creditos.push(creditoDe(id, ii.extmetadata, archivo));
+  }
+  fs.writeFileSync(path.join(destino, 'creditos.json'), JSON.stringify(creditos, null, 1));
+  return { creditos, fallas };
+}
+
+export async function main() {
+  const fotos = JSON.parse(fs.readFileSync(path.join(raiz, 'server', 'nutricion', 'fotos.json'), 'utf8'));
+  const destino = path.join(raiz, 'dist-alimentos');
+  console.log(`Bajando ${Object.keys(fotos).length} fotos de Commons...`);
+  const { creditos, fallas } = await importarFotos({ fotos, destino, cache: path.join(raiz, 'data', 'fotos-alimentos-cache') });
+  const bytes = creditos.reduce((n, c) => n + fs.statSync(path.join(destino, 'img', `${c.id}.webp`)).size, 0);
+  console.log(`Fotos listas en dist-alimentos/: ${creditos.length} (${(bytes / 1024 / 1024).toFixed(1)} MB)`);
+  if (fallas.length) {
+    for (const f of fallas) console.error(`REEMPLAZAR ${f.id} (${f.archivo}): ${f.motivo}`);
+    throw new Error(`${fallas.length} foto(s) para reemplazar en server/nutricion/fotos.json`);
+  }
+  return { creditos };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => { console.error(err.message); process.exit(1); });
+}

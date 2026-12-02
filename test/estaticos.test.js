@@ -21,3 +21,19 @@ test('sirve /img y hace fallback de la SPA al index.html', async () => {
     assert.equal((await s.pedir('/api/salud')).status, 200);
   } finally { s.cerrar(); }
 });
+
+test('sirve /img-alimentos y un archivo que no existe da 404 sin caer en la SPA', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-ia-'));
+  const img = path.join(dir, 'img-alimentos');
+  const cli = path.join(dir, 'dist');
+  fs.mkdirSync(img); fs.mkdirSync(cli);
+  fs.writeFileSync(path.join(img, 'x.webp'), 'webp');
+  fs.writeFileSync(path.join(cli, 'index.html'), '<html>spa</html>');
+  const s = await servidorDePrueba({ imgAlimentosDir: img, clientDir: cli });
+  try {
+    assert.equal((await s.pedir('/img-alimentos/x.webp')).text, 'webp');
+    const r = await s.pedir('/img-alimentos/nada.webp');
+    assert.equal(r.status, 404);
+    assert.doesNotMatch(r.text, /spa/);
+  } finally { s.cerrar(); }
+});

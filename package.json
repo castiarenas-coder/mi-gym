@@ -17,6 +17,7 @@
     "restore": "node server/backup.js restore",
     "importar": "node scripts/importar-catalogo.js",
     "acceso-directo": "node scripts/crear-acceso-directo.js",
+    "importar-fotos-alimentos": "node scripts/importar-fotos-alimentos.js",
     "preparar-catalogo": "node scripts/preparar-catalogo.js",
     "instalador": "node scripts/instalador.js",
     "apk": "npm run build && node scripts/android-stage.js && node scripts/android-build.js"

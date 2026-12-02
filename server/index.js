@@ -27,7 +27,7 @@ try { importarPendientes(db, config.carrerasDir, { huerfanas: true }); } catch (
 
 let cerrar = () => {};
 const app = createApp({
-  db, imgDir: config.imgDir, mediaDir: config.mediaDir, clientDir: config.clientDir, version: leerVersion(config.raiz),
+  db, imgDir: config.imgDir, imgAlimentosDir: config.imgAlimentosDir, creditosArchivo: config.creditosAlimentos, mediaDir: config.mediaDir, clientDir: config.clientDir, version: leerVersion(config.raiz),
   dbFile: path.resolve(config.dbFile), backupsDir: config.backupsDir, carrerasDir: config.carrerasDir, lan, port: config.port, plataforma: config.plataforma, token: config.token,
   supabase: config.supabase, rutaClave: path.join(config.dataDir ?? path.dirname(config.dbFile), 'clave-equipo'),
   // Solo la versión instalada en PC ofrece "Cerrar Rumbo Fit" (no hay consola desde la que cortarlo); en Android no tiene sentido.

@@ -65,3 +65,12 @@ test('carrerasDir vive en la carpeta de datos', () => {
   assert.equal(resolverConfig({ MI_GYM_DATA: datos }, raiz).carrerasDir, path.join(datos, 'carreras'));
   assert.equal(resolverConfig({}, raiz).carrerasDir, path.join(raiz, "data", 'carreras'));
 });
+
+test('las fotos de alimentos viven en dist-alimentos y MI_GYM_IMG_ALIMENTOS las mueve; los créditos viajan al lado', () => {
+  const d = resolverConfig({}, raiz);
+  assert.equal(d.imgAlimentosDir, path.join(raiz, 'dist-alimentos', 'img'));
+  assert.equal(d.creditosAlimentos, path.join(raiz, 'dist-alimentos', 'creditos.json'));
+  const c = resolverConfig({ MI_GYM_IMG_ALIMENTOS: '/c/alimentos/img' }, raiz);
+  assert.equal(c.imgAlimentosDir, path.resolve('/c/alimentos/img'));
+  assert.equal(c.creditosAlimentos, path.resolve('/c/alimentos/creditos.json'));
+});

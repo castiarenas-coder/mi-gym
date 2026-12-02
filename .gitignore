@@ -5,6 +5,7 @@ backups/
 *.log
 .env*
 dist-catalogo/
+dist-alimentos/
 release/
 .cache/
 

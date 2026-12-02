@@ -118,6 +118,13 @@ export function rutaIscc(env = process.env, existe = fs.existsSync) {
 const npm = (args, cwd) => execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
 const mb = n => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
+// Lleva las fotos de alimentos y sus créditos (dist-alimentos/) a staging/alimentos/.
+export function copiarAlimentos(raiz, staging) {
+  const origen = path.join(raiz, 'dist-alimentos');
+  if (!fs.existsSync(path.join(origen, 'creditos.json'))) throw new Error('Falta dist-alimentos: corré `npm run importar-fotos-alimentos` antes.');
+  fs.cpSync(origen, path.join(staging, 'alimentos'), { recursive: true });
+}
+
 export async function main({ reusar = process.argv.includes('--reusar') } = {}) {
   if (process.platform !== 'win32') throw new Error('El instalador es solo para Windows.');
   const version = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version;
@@ -133,6 +140,10 @@ export async function main({ reusar = process.argv.includes('--reusar') } = {}) 
     const { main: preparar } = await import('./preparar-catalogo.js');
     await preparar();
   }
+  if (!(reusar && fs.existsSync(path.join(raiz, 'dist-alimentos', 'creditos.json')))) {
+    const { main: fotos } = await import('./importar-fotos-alimentos.js');
+    await fotos();
+  }
   const node = await obtenerNode();
 
   console.log('Armando release/staging/...');
@@ -141,6 +152,7 @@ export async function main({ reusar = process.argv.includes('--reusar') } = {}) 
   fs.cpSync(path.join(raiz, 'server'), path.join(staging, 'server'), { recursive: true });
   fs.cpSync(path.join(raiz, 'client', 'dist'), path.join(staging, 'client', 'dist'), { recursive: true });
   fs.cpSync(path.join(raiz, 'dist-catalogo'), path.join(staging, 'catalogo'), { recursive: true });
+  copiarAlimentos(raiz, staging);
   for (const f of ['package.json', 'package-lock.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(raiz, f), path.join(staging, f));
   // VBScript quiere finales de línea de Windows (y el archivo va sin tildes para no depender de la codificación).
   const vbs = fs.readFileSync(path.join(raiz, 'installer', 'mi-gym.vbs'), 'utf8').replace(/\r?\n/g, '\r\n');

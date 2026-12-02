@@ -10,6 +10,7 @@ function raizFalsa() {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-apk-'));
   const w = (rel, txt) => { fs.mkdirSync(path.dirname(path.join(raiz, rel)), { recursive: true }); fs.writeFileSync(path.join(raiz, rel), txt); };
   w('server/index.js', 'x'); w('client/dist/index.html', '<html>'); w('dist-catalogo/catalogo.json', '[]'); w('dist-catalogo/img/a/0.webp', 'img');
+  w('dist-alimentos/img/arroz.webp', 'foto'); w('dist-alimentos/creditos.json', '[]');
   w('package.json', '{"version":"1.2.3"}'); w('package-lock.json', '{}');
   return raiz;
 }
@@ -20,7 +21,7 @@ test('armarStage junta servidor, app compilada, catálogo y dependencias, y marc
   let instaladoEn = null;
   const r = armarStage({ raiz, stageDir: stage, instalarDeps: dir => { instaladoEn = dir; fs.mkdirSync(path.join(dir, 'node_modules')); } });
   assert.equal(instaladoEn, stage);
-  for (const f of ['server/index.js', 'client/dist/index.html', 'catalogo/catalogo.json', 'catalogo/img/a/0.webp', 'package.json', 'node_modules']) {
+  for (const f of ['server/index.js', 'client/dist/index.html', 'catalogo/catalogo.json', 'catalogo/img/a/0.webp', 'alimentos/img/arroz.webp', 'alimentos/creditos.json', 'package.json', 'node_modules']) {
     assert.ok(fs.existsSync(path.join(stage, f)), f);
   }
   assert.equal(fs.readFileSync(path.join(stage, 'build-id.txt'), 'utf8'), r.buildId);
@@ -38,6 +39,9 @@ test('armarStage rearma desde cero y avisa si falta la app compilada o el catál
   fs.rmSync(path.join(raiz, 'dist-catalogo'), { recursive: true });
   fs.mkdirSync(path.join(raiz, 'client', 'dist'), { recursive: true }); fs.writeFileSync(path.join(raiz, 'client', 'dist', 'index.html'), 'x');
   assert.throws(() => armarStage({ raiz, stageDir: stage, instalarDeps: () => {} }), /preparar-catalogo/);
+  fs.mkdirSync(path.join(raiz, 'dist-catalogo'), { recursive: true }); fs.writeFileSync(path.join(raiz, 'dist-catalogo', 'catalogo.json'), '[]');
+  fs.rmSync(path.join(raiz, 'dist-alimentos'), { recursive: true });
+  assert.throws(() => armarStage({ raiz, stageDir: stage, instalarDeps: () => {} }), /importar-fotos-alimentos/);
   fs.rmSync(raiz, { recursive: true, force: true });
 });
 
@@ -161,4 +165,10 @@ test('PuenteCarrera exige la clave en cada método y no tira excepciones al JS',
   assert.equal(metodos.length, 10);
   for (const m of metodos) assert.match(m, /\(\s*clave:\s*String\?/, m);
   assert.doesNotMatch(kt, /\bthrow\b/);
+});
+
+test('NodeRunner pasa MI_GYM_IMG_ALIMENTOS apuntando a las fotos de alimentos empaquetadas', () => {
+  const kt = leerKt('NodeRunner.kt');
+  assert.ok(kt.includes('"MI_GYM_IMG_ALIMENTOS=${File(alimentos, "img").absolutePath}"'));
+  assert.ok(kt.includes('val alimentos = File(project, "alimentos")'));
 });

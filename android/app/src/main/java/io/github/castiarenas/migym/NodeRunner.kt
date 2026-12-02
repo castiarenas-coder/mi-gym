@@ -87,10 +87,12 @@ object NodeRunner {
     private fun launch(ctx: Context, project: File, data: File) {
         data.mkdirs()
         val catalogo = File(project, "catalogo")
+        val alimentos = File(project, "alimentos")
         val env = arrayOf(
             "MI_GYM_DATA=${data.absolutePath}",
             "MI_GYM_IMG=${File(catalogo, "img").absolutePath}",
             "MI_GYM_CATALOGO=${catalogo.absolutePath}",
+            "MI_GYM_IMG_ALIMENTOS=${File(alimentos, "img").absolutePath}",
             "MI_GYM_INSTALADO=1",
             "MI_GYM_PLATAFORMA=android",
             "MI_GYM_PORT=$port",

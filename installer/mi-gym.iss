@@ -53,6 +53,7 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el Escritorio"; Gr
 Type: filesandordirs; Name: "{app}\server"
 Type: filesandordirs; Name: "{app}\client"
 Type: filesandordirs; Name: "{app}\catalogo"
+Type: filesandordirs; Name: "{app}\alimentos"
 Type: filesandordirs; Name: "{app}\node_modules"
 
 [Files]
