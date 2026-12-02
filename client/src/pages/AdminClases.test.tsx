@@ -133,6 +133,16 @@ describe('AdminClases', () => {
     await waitFor(() => expect(llamadas.find(l => l.metodo === 'DELETE')?.ruta).toBe('/api/clases/rumbo/categorias/c2'))
   })
 
+  it('borrar con respuesta 204 cierra el diálogo sin error', async () => {
+    const u = userEvent.setup()
+    montar(BASE, () => new Response(null, { status: 204 }))
+    await screen.findByText('Yoga')
+    await u.click(within(bloqueDe('Yoga')).getByRole('button', { name: 'Borrar categoría Yoga' }))
+    await u.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(screen.queryByText('¿Borrar esta categoría?')).not.toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('agregar video con link inválido no envía', async () => {
     const u = userEvent.setup()
     const { llamadas } = montar()

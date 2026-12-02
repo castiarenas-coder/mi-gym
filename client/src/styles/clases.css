@@ -16,3 +16,6 @@
 .clase-marca { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--borde); color: var(--texto-suave); }
 .clase-marca--rumbo { color: var(--acento); border-color: color-mix(in srgb, var(--acento) 50%, transparent); }
 .form-clase { display: grid; gap: 12px; }
+.clase__video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radio-s); overflow: hidden; }
+.clase__video iframe { width: 100%; height: 100%; display: block; border: 0; }
+.clase__error, .clase__fin { display: grid; gap: 12px; }

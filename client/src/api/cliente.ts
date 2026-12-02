@@ -26,7 +26,10 @@ async function leer<T>(res: Response): Promise<T> {
     const cuerpo = (await res.json().catch(() => null)) as { error?: string; codigo?: string } | null
     throw new ErrorApi(cuerpo?.error ?? `Error ${res.status}`, res.status, cuerpo?.codigo)
   }
-  return res.json() as Promise<T>
+  // 204 o cuerpo vacío (p. ej. un DELETE): no hay JSON que leer.
+  if (res.status === 204) return undefined as T
+  const texto = await res.text()
+  return (texto === '' ? undefined : JSON.parse(texto)) as T
 }
 
 export async function api<T>(ruta: string, init?: RequestInit): Promise<T> {

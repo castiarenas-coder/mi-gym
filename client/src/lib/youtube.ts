@@ -17,6 +17,7 @@ export interface Reproductor { tiempoActual(): number; destruir(): void }
 export interface EventosReproductor { onEstado(estado: number): void; onError(codigo: number): void }
 
 const URL_API = 'https://www.youtube.com/iframe_api'
+const TIEMPO_MAXIMO_MS = 15_000
 let carga: Promise<ApiYT> | null = null
 
 export function cargarApiYoutube(): Promise<ApiYT> {
@@ -24,15 +25,17 @@ export function cargarApiYoutube(): Promise<ApiYT> {
   if (carga) return carga
   carga = new Promise<ApiYT>((resolver, rechazar) => {
     const anterior = window.onYouTubeIframeAPIReady
+    const s = document.createElement('script')
+    const reloj = setTimeout(() => { carga = null; s.remove(); rechazar(new Error('YouTube tardó demasiado en cargar')) }, TIEMPO_MAXIMO_MS)
     window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(reloj)
       anterior?.()
       if (window.YT?.Player) resolver(window.YT)
       else { carga = null; rechazar(new Error('YouTube no cargó')) }
     }
-    const s = document.createElement('script')
     s.src = URL_API
     s.async = true
-    s.onerror = () => { carga = null; s.remove(); rechazar(new Error('No se pudo cargar YouTube')) }
+    s.onerror = () => { clearTimeout(reloj); carga = null; s.remove(); rechazar(new Error('No se pudo cargar YouTube')) }
     document.head.appendChild(s)
   })
   return carga
@@ -51,7 +54,6 @@ export function crearReproductor(elemento: HTMLElement, videoId: string, ev: Eve
     events: {
       onStateChange: (e: { data: number }) => ev.onEstado(e.data),
       onError: (e: { data: number }) => ev.onError(e.data),
-      onReady: () => { try { j.getIframe().setAttribute('allow', 'fullscreen; autoplay; encrypted-media') } catch { /* sin iframe */ } },
     },
   })
   return {

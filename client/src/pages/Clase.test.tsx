@@ -87,6 +87,18 @@ describe('Clase', () => {
     expect(await screen.findByText('Terminaste')).toBeInTheDocument()
   })
 
+  it('el video termina a los 20 s: no guarda solo, pregunta y con confirmación guarda', async () => {
+    const { llamadas } = base()
+    await abrir()
+    await reproducir(20)
+    await emitir(0)
+    expect(await screen.findByText('¿Guardar igual?')).toBeInTheDocument()
+    expect(posts(llamadas)).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(posts(llamadas)).toHaveLength(1))
+    expect(posts(llamadas)[0].body).toMatchObject({ segundos: 20 })
+  })
+
   it('Terminé la clase con 60 s o más guarda sin preguntar', async () => {
     const { llamadas } = base()
     await abrir()

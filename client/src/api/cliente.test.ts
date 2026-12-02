@@ -23,6 +23,13 @@ describe('cliente de la API: X-Mi-Gym', () => {
     expect(cabeceras(f)['X-Mi-Gym']).toBe('1')
   })
 
+  it('204 o cuerpo vacío devuelve undefined sin romper', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+    await expect(enviar('DELETE', '/clases/mias/clases/x')).resolves.toBeUndefined()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 200 })))
+    await expect(enviar('DELETE', '/algo')).resolves.toBeUndefined()
+  })
+
   it('api() directo y subirArchivo la mandan', async () => {
     const f = falso()
     await api('/salud')

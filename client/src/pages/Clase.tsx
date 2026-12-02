@@ -97,7 +97,11 @@ export function Clase() {
     }
     if (reloj.current) { clearInterval(reloj.current); reloj.current = null }
     void mantenerPantalla(false)
-    if (estado === ESTADO_FIN) void terminar(segundos.current)
+    if (estado === ESTADO_FIN) {
+      // Un video de menos de un minuto no se guarda solo: se pregunta igual que con el botón.
+      if (segundos.current >= MINIMO_SEGUNDOS) void terminar(segundos.current)
+      else setFase('confirmando')
+    }
   }, [terminar])
 
   const alError = useCallback((codigo: number) => {
@@ -132,7 +136,7 @@ export function Clase() {
   if (isLoading) return <p className="bloque__ayuda" role="status">Cargando…</p>
   if (!clase) {
     return (
-      <section className="pagina clase">
+      <section className="pagina clase-pagina">
         <p className="aviso">No encontramos esa clase</p>
         <button type="button" className="boton boton--secundario" onClick={volver}>Volver</button>
       </section>
@@ -148,7 +152,7 @@ export function Clase() {
   }
 
   return (
-    <section className="pagina clase">
+    <section className="pagina clase-pagina">
       <header className="cabecera-pagina">
         <h1 className="cabecera-pagina__titulo">{clase.titulo}</h1>
         <div className="cabecera-pagina__accion">
