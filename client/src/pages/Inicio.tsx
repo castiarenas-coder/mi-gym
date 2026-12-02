@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
-import { ClipboardList, Play } from 'lucide-react'
+import { Clapperboard, ClipboardList, Play } from 'lucide-react'
 import { useResumenProgreso } from '../api/progreso'
+import { useSesiones } from '../api/entrenar'
 import { useRutinas } from '../api/rutinas'
 import { useDestacados, useFavoritosInicio } from '../api/ejercicios'
 import { usePersonaActiva } from '../app/PersonaContext'
@@ -8,6 +9,7 @@ import { FranjaSemanal } from '../components/FranjaSemanal'
 import { TarjetaEjercicio } from '../components/TarjetaEjercicio'
 import { EstadoVacio } from '../components/ui/EstadoVacio'
 import { Metrica } from '../components/ui/Metrica'
+import { esSesionDeClase } from '../lib/clase'
 import { duracionLarga, fechaCorta, miles } from '../lib/formato'
 
 export function Inicio() {
@@ -17,6 +19,8 @@ export function Inicio() {
   const consulta = useResumenProgreso()
   const resumen = consulta.data
   const rutinas = useRutinas()
+  const historial = useSesiones(20)
+  const ultimaClase = historial.data?.items.find(esSesionDeClase)
 
   const nombre = persona.nombre.trim()
   const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -65,6 +69,14 @@ export function Inicio() {
             )}
           </>
         )}
+      </section>
+
+      <section className="tarjeta inicio__clases" aria-label="Clases">
+        <h2 className="inicio__sup">Clases</h2>
+        <Link className="enlace" to="/entrenar#clases">
+          <Clapperboard size={18} aria-hidden />{' '}
+          {ultimaClase ? `Última: ${(ultimaClase.titulo ?? '').replace(/^Clase: /, '')}` : 'Videos para entrenar en casa'}
+        </Link>
       </section>
 
       {ultima && (

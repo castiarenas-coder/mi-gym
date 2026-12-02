@@ -132,3 +132,30 @@ describe('página Inicio', () => {
     expect(within(region).getByRole('link', { name: /Ver historial/ })).toHaveAttribute('href', '/historial')
   })
 })
+
+describe('Tarjeta Clases en Inicio', () => {
+  const sesion = (id: number, titulo: string, series_hechas: number) => ({ id, fecha: '2026-11-25T12:00:00.000Z', titulo, estado: 'finalizada', duracion: 1200, nota: null, series_hechas, volumen_kg: 0, ejercicios: 0, nombres: [] })
+  const apiCon = (items: ReturnType<typeof sesion>[]) => instalarApi((_m, url) => {
+    if (url.pathname === '/api/sesiones') return { total: items.length, limit: 20, offset: 0, items }
+    if (url.pathname === '/api/ejercicios') return { total: 0, limit: 12, offset: 0, items: [] }
+    if (url.pathname === '/api/rutinas') return []
+    return undefined
+  })
+
+  it('Inicio muestra la tarjeta Clases con la última clase', async () => {
+    apiCon([sesion(3, 'Fuerza – Día A', 5), sesion(2, 'Clase: Funcional en casa', 0), sesion(1, 'Clase: Vieja', 0)])
+    verApp('/')
+    const region = await screen.findByRole('region', { name: 'Clases' })
+    expect(await within(region).findByText('Última: Funcional en casa')).toBeInTheDocument()
+    expect(within(region).getByRole('link')).toHaveAttribute('href', '/entrenar#clases')
+  })
+
+  it('Inicio sin clases muestra el texto por defecto', async () => {
+    apiCon([sesion(3, 'Fuerza – Día A', 5), sesion(4, 'Clase: X', 4)])
+    verApp('/')
+    const region = await screen.findByRole('region', { name: 'Clases' })
+    expect(within(region).getByText('Videos para entrenar en casa')).toBeInTheDocument()
+    expect(within(region).queryByText(/Última:/)).toBeNull()
+    expect(within(region).getByRole('link')).toHaveAttribute('href', '/entrenar#clases')
+  })
+})

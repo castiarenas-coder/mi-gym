@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronRight, Dumbbell, Trash2 } from 'lucide-react'
+import { ChevronRight, Clapperboard, Dumbbell, Trash2 } from 'lucide-react'
 import { useBorrarSesion, useSesion, useSesiones } from '../api/entrenar'
 import { CabeceraPagina } from '../components/ui/CabeceraPagina'
 import { EstadoVacio } from '../components/ui/EstadoVacio'
 import { ConfirmarDialogo } from '../components/ConfirmarDialogo'
 import { ResumenSesion } from '../components/ResumenSesion'
+import { esSesionDeClase } from '../lib/clase'
 import { duracionLarga, fechaConDia, fechaLarga, hora, kg, miles } from '../lib/formato'
 
 const PAGINA = 20
@@ -33,8 +34,12 @@ export function Historial() {
             <Link to={`/historial/${s.id}`} className="historial__item">
               <span className="historial__fecha">{fechaConDia(s.fecha)}</span>
               <span className="historial__texto">
-                <strong>{s.titulo}</strong>
-                <span>{duracionLarga(s.duracion)} · {s.series_hechas} series · {miles(s.volumen_kg)} kg</span>
+                <strong>
+                  {esSesionDeClase(s) && <Clapperboard size={16} aria-hidden data-icono="clase" />} {s.titulo}
+                </strong>
+                {esSesionDeClase(s)
+                  ? <span>{Math.round((s.duracion ?? 0) / 60)} min</span>
+                  : <span>{duracionLarga(s.duracion)} · {s.series_hechas} series · {miles(s.volumen_kg)} kg</span>}
                 {s.nombres.length > 0 && <span className="historial__nombres">{s.nombres.join(', ')}</span>}
                 {s.con && s.con.length > 0 && <span className="historial__con">Con {s.con.join(', ')}</span>}
               </span>
@@ -75,7 +80,7 @@ export function HistorialDetalle() {
         <CabeceraPagina titulo={s.titulo} />
         <p className="bloque__ayuda historial__cuando">{fechaLarga(s.fecha)} · {hora(s.fecha)}</p>
       </div>
-      <ResumenSesion sesion={s} />
+      <ResumenSesion sesion={s} soloDuracion={esSesionDeClase({ titulo: s.titulo, series_hechas: s.resumen.series_hechas })} />
 
       {s.ejercicios.map(e => (
         <section key={e.ejercicio_id} className="tarjeta ej-historial" aria-labelledby={`h-${e.ejercicio_id}`}>

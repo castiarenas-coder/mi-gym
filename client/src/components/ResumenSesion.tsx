@@ -5,16 +5,16 @@ import { duracionLarga, kg, miles } from '../lib/formato'
 import { Metrica } from './ui/Metrica'
 
 /** Números de una sesión terminada: duración, volumen, series y récords nuevos. */
-export function ResumenSesion({ sesion, titulo, region = 'Resumen del entrenamiento', icono }: { sesion: Sesion; titulo?: string; region?: string; icono?: ReactNode }) {
+export function ResumenSesion({ sesion, titulo, region = 'Resumen del entrenamiento', icono, soloDuracion = false }: { sesion: Sesion; titulo?: string; region?: string; icono?: ReactNode; soloDuracion?: boolean }) {
   const { resumen } = sesion
   return (
     <section className="tarjeta resumen-sesion" aria-label={region}>
       {titulo && <h2 className="resumen-sesion__titulo">{icono} {titulo}</h2>}
       <div className="resumen-metricas">
         <Metrica valor={duracionLarga(sesion.duracion)} etiqueta="Duración" />
-        <Metrica valor={miles(resumen.volumen_kg)} unidad="kg" etiqueta="Volumen total" />
-        <Metrica valor={resumen.series_hechas} etiqueta="Series" />
-        <Metrica valor={resumen.ejercicios} etiqueta="Ejercicios" />
+        {!soloDuracion && <Metrica valor={miles(resumen.volumen_kg)} unidad="kg" etiqueta="Volumen total" />}
+        {!soloDuracion && <Metrica valor={resumen.series_hechas} etiqueta="Series" />}
+        {!soloDuracion && <Metrica valor={resumen.ejercicios} etiqueta="Ejercicios" />}
       </div>
       {resumen.records.length > 0 && (
         <ul className="records-nuevos" aria-label="Récords nuevos">

@@ -37,6 +37,40 @@ describe('Historial', () => {
     expect(enlace).toHaveTextContent('Press de banca, Sentadilla')
   })
 
+  it('Historial muestra ícono y minutos para "Clase: X" sin series', async () => {
+    api([{ ...ITEM, id: 9, titulo: 'Clase: Funcional en casa', duracion: 1260, series_hechas: 0, volumen_kg: 0, ejercicios: 0, nombres: [] }, ITEM])
+    verApp('/historial')
+    const clase = await screen.findByRole('link', { name: /Clase: Funcional en casa/ })
+    expect(clase).toHaveTextContent('21 min')
+    expect(clase).not.toHaveTextContent('series')
+    expect(clase).not.toHaveTextContent('kg')
+    expect(clase.querySelector('[data-icono="clase"]')).not.toBeNull()
+    const gym = screen.getByRole('link', { name: /Fuerza – Día A/ })
+    expect(gym).toHaveTextContent('5 series')
+    expect(gym.querySelector('[data-icono="clase"]')).toBeNull()
+  })
+
+  it('una sesión normal llamada "Clase: X" con series se muestra como siempre', async () => {
+    api([{ ...ITEM, id: 8, titulo: 'Clase: X', duracion: 1800, series_hechas: 4, volumen_kg: 900 }])
+    verApp('/historial')
+    const fila = await screen.findByRole('link', { name: /Clase: X/ })
+    expect(fila).toHaveTextContent('4 series')
+    expect(fila).toHaveTextContent('900 kg')
+    expect(fila.querySelector('[data-icono="clase"]')).toBeNull()
+  })
+
+  it('detalle de clase oculta Volumen/Series/Ejercicios', async () => {
+    const detalleClase = { ...DETALLE, id: 9, titulo: 'Clase: Funcional en casa', duracion: 1260, nota: null, ejercicios: [], resumen: { series_hechas: 0, ejercicios: 0, volumen_kg: 0, records: [] } }
+    instalarApi((metodo, url) => (url.pathname === '/api/sesiones/9' && metodo === 'GET' ? detalleClase : undefined))
+    verApp('/historial/9')
+    expect(await screen.findByRole('heading', { name: 'Clase: Funcional en casa' })).toBeInTheDocument()
+    const resumen = within(screen.getByRole('region', { name: 'Resumen del entrenamiento' }))
+    expect(resumen.getByText('Duración')).toBeInTheDocument()
+    expect(resumen.queryByText('Volumen total')).toBeNull()
+    expect(resumen.queryByText('Series')).toBeNull()
+    expect(resumen.queryByText('Ejercicios')).toBeNull()
+  })
+
   it('sin entrenamientos muestra un estado vacío con acceso a entrenar', async () => {
     api([])
     verApp('/historial')
