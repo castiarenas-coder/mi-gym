@@ -1,14 +1,24 @@
 import { Link, useParams } from 'react-router-dom'
-import { useCreditos, usePlan, useReceta } from '../../api/nutricion'
+import { lunesDe, useCreditos, usePlan, useReceta } from '../../api/nutricion'
 import { FotoAlimento } from '../../components/nutricion/FotoAlimento'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga } from '../../lib/formato'
-import { AvisoFijo, TextoBloqueo, esBloqueo } from './comun'
+import { AvisoFijo, Faltan, TextoBloqueo, esBloqueo, faltanDe } from './comun'
+import { MOMENTOS } from './pasos/comun'
 import { nombreMomento } from './Nutricion'
+
+function diaDeSemana(lunes: string, i: number) {
+  const [a, m, d] = lunes.split('-').map(Number)
+  const f = new Date(a, m - 1, d + i)
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`
+}
 
 export function Comida() {
   const { semana = '', fecha = '', momento = '' } = useParams()
-  const plan = usePlan(semana)
+  // Solo se ve la semana actual: con un enlace raro no se llama a la API (un POST armaría un plan de otra semana).
+  const actual = lunesDe(new Date())
+  const valido = semana === actual && MOMENTOS.some(m => m.valor === momento) && Array.from({ length: 7 }, (_, i) => diaDeSemana(actual, i)).includes(fecha)
+  const plan = usePlan(semana, valido)
   const creditos = useCreditos()
   const comida = plan.data?.dias.find(d => d.fecha === fecha)?.comidas.find(c => c.momento === momento)
   // Sin receta en el catálogo (404) se muestra igual, solo sin pasos.
@@ -16,8 +26,9 @@ export function Comida() {
   const credito = comida?.foto ? creditos.data?.find(c => c.id === comida.foto) : undefined
 
   let cuerpo
-  if (plan.isPending) cuerpo = <p className="aviso">Cargando…</p>
-  else if (plan.isError) cuerpo = esBloqueo(plan.error) ? <TextoBloqueo /> : <p className="aviso aviso--error" role="alert">{plan.error.message}</p>
+  if (!valido) cuerpo = <p className="aviso">No encontramos esa comida. <Link to="/nutricion">Volver a Nutrición</Link></p>
+  else if (plan.isPending) cuerpo = <p className="aviso">Cargando…</p>
+  else if (plan.isError) cuerpo = esBloqueo(plan.error) ? <TextoBloqueo /> : faltanDe(plan.error) ? <Faltan faltan={faltanDe(plan.error)!} /> : <p className="aviso aviso--error" role="alert">{plan.error.message}</p>
   else if (!comida) cuerpo = <p className="aviso">No encontramos esa comida. <Link to="/nutricion">Volver a Nutrición</Link></p>
   else {
     cuerpo = (

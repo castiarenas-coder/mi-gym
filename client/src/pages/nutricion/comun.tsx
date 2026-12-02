@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ErrorApi } from '../../api/cliente'
+import { useRegenerarPlan } from '../../api/nutricion'
 import type { PerfilNutri } from '../../api/tipos'
 import { AVISO, BLOQUEO } from './pasos/comun'
 
@@ -35,3 +36,15 @@ export const faltanDe = (e: unknown): string[] | null =>
 
 /** Todavía no hizo el cuestionario (o no aceptó el aviso). */
 export const sinAviso = (p: PerfilNutri) => !p.datos.aviso_aceptado || p.faltan.includes('cuestionario')
+
+/** Aviso de datos cambiados con el botón que arma el plan de nuevo. */
+export function BannerDesactualizado({ semana }: { semana: string }) {
+  const regenerar = useRegenerarPlan()
+  return (
+    <section className="aviso aviso--suave nutri-desactualizado" role="status">
+      <p>Tus datos cambiaron. ¿Armamos el plan de nuevo?</p>
+      <button type="button" className="boton" disabled={regenerar.isPending} onClick={() => regenerar.mutate(semana)}>Armar mi plan</button>
+      {regenerar.isError && <p role="alert">{regenerar.error.message}</p>}
+    </section>
+  )
+}

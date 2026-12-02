@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 import { Droplets } from 'lucide-react'
-import { lunesDe, useNutriPerfil, usePlan, useRegenerarPlan } from '../../api/nutricion'
+import { lunesDe, useNutriPerfil, usePlan } from '../../api/nutricion'
 import type { ComidaPlan, PlanNutri } from '../../api/tipos'
 import { BarrasMacros } from '../../components/nutricion/BarrasMacros'
 import { FotoAlimento } from '../../components/nutricion/FotoAlimento'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga, hoyLocal } from '../../lib/formato'
-import { AvisoFijo, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
+import { AvisoFijo, BannerDesactualizado, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
 import { MOMENTOS } from './pasos/comun'
 
 export const nombreMomento = (m: ComidaPlan['momento']) => MOMENTOS.find(o => o.valor === m)?.texto ?? m
@@ -29,19 +29,12 @@ function TarjetaComida({ c, semana, fecha }: { c: ComidaPlan; semana: string; fe
 }
 
 function Hoy({ plan, semana, desactualizado }: { plan: PlanNutri; semana: string; desactualizado: boolean }) {
-  const regenerar = useRegenerarPlan()
   const hoy = hoyLocal()
   const dia = plan.dias.find(d => d.fecha === hoy) ?? plan.dias[0]
   if (!dia) return <p className="aviso">Todavía no hay comidas armadas para esta semana.</p>
   return (
     <>
-      {desactualizado && (
-        <section className="aviso aviso--suave nutri-desactualizado" role="status">
-          <p>Tus datos cambiaron. ¿Armamos el plan de nuevo?</p>
-          <button type="button" className="boton" disabled={regenerar.isPending} onClick={() => regenerar.mutate(semana)}>Armar mi plan</button>
-          {regenerar.isError && <p role="alert">{regenerar.error.message}</p>}
-        </section>
-      )}
+      {desactualizado && <BannerDesactualizado semana={semana} />}
       <section className="tarjeta bloque">
         <h2 className="bloque__titulo">{dia.fecha === hoy ? 'Hoy' : fechaLarga(dia.fecha)}</h2>
         <p className="nutri-meta">{Math.round(dia.kcal)} de {plan.objetivos.kcal} kcal</p>

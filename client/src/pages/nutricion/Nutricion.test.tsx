@@ -193,6 +193,76 @@ describe('Nutrición: comida', () => {
   })
 })
 
+describe('Nutrición: enlaces directos y errores', () => {
+  const sinPlan = (llamadas: { ruta: string }[]) => llamadas.every(l => l.ruta !== '/api/nutricion/planes')
+
+  it('semana que no es la actual: mensaje amable y ninguna llamada al plan', async () => {
+    const { llamadas } = api()
+    verApp(`/nutricion/comida/2020-01-06/2020-01-06/almuerzo`)
+    expect(await screen.findByText(/No encontramos esa comida/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Volver a Nutrición' })).toBeInTheDocument()
+    expect(sinPlan(llamadas)).toBe(true)
+  })
+
+  it('semana basura, fecha fuera de la semana o momento inválido: sin llamada', async () => {
+    for (const ruta of [`/nutricion/comida/abc/${fechaDe(0)}/almuerzo`, `/nutricion/comida/${SEMANA}/2020-01-01/almuerzo`, `/nutricion/comida/${SEMANA}/${fechaDe(0)}/brunch`]) {
+      const { llamadas } = api()
+      const r = verApp(ruta)
+      expect(await screen.findByText(/No encontramos esa comida/)).toBeInTheDocument()
+      expect(sinPlan(llamadas)).toBe(true)
+      r.unmount()
+    }
+  })
+
+  it('Comida: un 400 con faltan muestra la vista amable', async () => {
+    api({ plan: json(400, { error: 'Faltan datos (crudo)', faltan: ['altura'] }) })
+    verApp(`/nutricion/comida/${SEMANA}/${fechaDe(0)}/almuerzo`)
+    expect(await screen.findByText(/La altura/)).toBeInTheDocument()
+    expect(screen.queryByText(/crudo/)).not.toBeInTheDocument()
+  })
+
+  it('Semana: muestra el banner de desactualizado', async () => {
+    api({ perfil: perfil({ desactualizado: true }) })
+    verApp('/nutricion/semana')
+    expect(await screen.findByText('Tus datos cambiaron. ¿Armamos el plan de nuevo?')).toBeInTheDocument()
+  })
+
+  it('Semana: si regenerar falla, cierra el diálogo y muestra el error', async () => {
+    let n = 0
+    instalarApi((metodo, url, body) => {
+      if (url.pathname === '/api/nutricion/perfil') return perfil()
+      if (url.pathname === '/api/nutricion/planes' && metodo === 'POST') {
+        return (body as { regenerar?: boolean }).regenerar ? (n++, json(500, { error: 'Falló el armado' })) : plan()
+      }
+      return undefined
+    })
+    verApp('/nutricion/semana')
+    await userEvent.click(await screen.findByRole('button', { name: 'Armar otra versión' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Armar otra versión' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falló el armado')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(n).toBe(1)
+  })
+
+  it('Semana: los gramos se redondean', async () => {
+    api({ plan: plan({ dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, { comidas: [comida('almuerzo', { items: [{ alimento_id: 'a', nombre: 'Arroz', g: 150.4999, porcion_texto: '1 taza', kcal: 1, prot: 1, carb: 1, grasa: 1 }] })] })) }) })
+    verApp('/nutricion/semana')
+    expect((await screen.findAllByText(/Arroz 150 g/)).length).toBe(7)
+  })
+})
+
+describe('FotoAlimento', () => {
+  it('al cambiar el id vuelve a intentar cargar la imagen', async () => {
+    const { FotoAlimento } = await import('../../components/nutricion/FotoAlimento')
+    const { render } = await import('@testing-library/react')
+    const { rerender, container } = render(<FotoAlimento id="a" />)
+    fireEvent.error(container.querySelector('img')!)
+    expect(container.querySelector('img')).toBeNull()
+    rerender(<FotoAlimento id="b" />)
+    expect(container.querySelector('img')).not.toBeNull()
+  })
+})
+
 describe('Créditos de fotos', () => {
   it('lista autor y licencia; solo enlaza licencias https', async () => {
     api()

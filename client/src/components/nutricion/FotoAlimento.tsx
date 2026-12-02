@@ -15,7 +15,12 @@ interface Props {
 }
 
 /** Foto de un alimento o receta. Si no hay foto o no carga, muestra el ícono del grupo y nunca una imagen rota. */
-export function FotoAlimento({ id, grupo, credito, grande = false }: Props) {
+/** Se vuelve a montar al cambiar la foto: una imagen rota no arrastra su estado a la siguiente. */
+export function FotoAlimento(props: Props) {
+  return <FotoInterna key={props.id ?? ''} {...props} />
+}
+
+function FotoInterna({ id, grupo, credito, grande = false }: Props) {
   const [rota, setRota] = useState(false)
   const clase = grande ? 'nutri-foto nutri-foto--grande' : 'nutri-foto'
   const foto = !id || rota

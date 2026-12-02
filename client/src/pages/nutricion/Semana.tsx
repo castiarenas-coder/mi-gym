@@ -4,7 +4,7 @@ import { lunesDe, useNutriPerfil, usePlan, useRegenerarPlan } from '../../api/nu
 import { ConfirmarDialogo } from '../../components/ConfirmarDialogo'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga } from '../../lib/formato'
-import { AvisoFijo, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
+import { AvisoFijo, BannerDesactualizado, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
 import { nombreMomento } from './Nutricion'
 
 const FLEXIBILIZADO: Record<string, string> = { presupuesto: 'el presupuesto', tiempo: 'el tiempo de preparación', disponibles: 'los alimentos que tenés' }
@@ -32,6 +32,7 @@ export function Semana() {
     const d = plan.data
     cuerpo = (
       <>
+        {p!.desactualizado && <BannerDesactualizado semana={semana} />}
         {d.aflojado.length > 0 && (
           <p className="aviso aviso--suave">Para poder armar el plan relajamos un poco {d.aflojado.map(a => FLEXIBILIZADO[a] ?? a).join(' y ')}.</p>
         )}
@@ -59,7 +60,7 @@ export function Semana() {
                     <span className="nutri-comida__items">
                       {c.items.map(i => (
                         <span key={i.alimento_id} className="nutri-comida__item">
-                          {i.nombre} {i.g} g{i.complemento && <> <span className="nutri-complemento">+ complemento</span></>}
+                          {i.nombre} {Math.round(i.g)} g{i.complemento && <> <span className="nutri-complemento">+ complemento</span></>}
                         </span>
                       ))}
                     </span>
@@ -72,6 +73,7 @@ export function Semana() {
         <div className="acciones">
           <button type="button" className="boton boton--secundario" onClick={() => setConfirmando(true)}>Armar otra versión</button>
         </div>
+        {regenerar.isError && <p className="aviso aviso--error" role="alert">{regenerar.error.message}</p>}
       </>
     )
   }
