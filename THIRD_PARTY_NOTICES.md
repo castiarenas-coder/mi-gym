@@ -16,7 +16,7 @@ Rumbo Fit se distribuye bajo licencia MIT (ver `LICENSE`). Usa o se inspira en l
 ## Fotos de alimentos y recetas
 
 - Las fotos vienen de **[Wikimedia Commons](https://commons.wikimedia.org/)**, cada una con su propia licencia: solo CC0, dominio público, CC BY o CC BY-SA. Se redimensionan (480 px, WebP) y por eso se marcan como modificadas.
-- El autor, la licencia y el vínculo al original de cada foto están en `dist-alimentos/creditos.json` (se genera con `npm run importar-fotos-alimentos` y viaja con el instalador y el APK) y se muestran en la app, en "Créditos de fotos".
+- El autor, la licencia y el vínculo al original de cada foto están en `dist-alimentos/creditos.json` (se genera con `npm run importar-fotos-alimentos` y viaja con el instalador y el APK) y se muestran en la pantalla "Créditos de fotos" de la app.
 - Las fotos **no están en este repositorio**.
 
 ## Inspiración

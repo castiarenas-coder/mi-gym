@@ -29,8 +29,11 @@ export function licenciaPermitida(ext) {
 }
 
 const ENTIDADES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
+// Quita etiquetas, decodifica entidades y vuelve a quitar cualquier `<` o `>` que haya quedado: el autor nunca lleva marcado.
 const limpiarHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (e) => ENTIDADES[e])
+  .replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '')
   .replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+const soloHttps = (u) => (/^https:\/\//i.test(u) ? u : null);
 
 export function creditoDe(id, ext, archivo) {
   const { licencia, url } = licenciaPermitida(ext);
@@ -38,7 +41,7 @@ export function creditoDe(id, ext, archivo) {
     id,
     autor: limpiarHtml(valor(ext?.Artist)) || 'Desconocido',
     licencia,
-    licencia_url: url,
+    licencia_url: soloHttps(url),
     original_url: `https://commons.wikimedia.org/wiki/${encodeURI(archivo.replaceAll(' ', '_'))}`,
     nota: 'redimensionada',
   };
@@ -46,7 +49,7 @@ export function creditoDe(id, ext, archivo) {
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function pedir(url, tipo) {
+async function pedirReal(url, tipo) {
   return conReintentos(async () => {
     const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
     if (res.status === 429 || res.status >= 500) { await dormir(5000); throw new Error(`${res.status} ${url}`); }
@@ -56,7 +59,7 @@ async function pedir(url, tipo) {
 }
 
 // Datos de Commons (url de la miniatura y metadatos de licencia) de hasta 50 títulos por pedido.
-async function consultar(titulos) {
+async function consultar(titulos, pedir = pedirReal, pausa = PAUSA_MS) {
   const mapa = new Map();
   for (let i = 0; i < titulos.length; i += 40) {
     const lote = titulos.slice(i, i + 40);
@@ -67,14 +70,15 @@ async function consultar(titulos) {
     const resuelve = (t) => { let x = t; for (let k = 0; k < 4 && alias.has(x); k++) x = alias.get(x); return x; };
     const paginas = new Map(Object.values(json.query?.pages ?? {}).map((p) => [p.title, p]));
     for (const t of lote) mapa.set(t, paginas.get(resuelve(t)) ?? null);
-    await dormir(PAUSA_MS);
+    await dormir(pausa);
   }
   return mapa;
 }
 
-export async function importarFotos({ fotos, destino, cache, convertir = true } = {}) {
+// `pedir` y `pausa` se pueden inyectar (pruebas sin red).
+export async function importarFotos({ fotos, destino, cache, convertir = true, pedir = pedirReal, pausa = PAUSA_MS } = {}) {
   const ids = Object.keys(fotos);
-  const info = await consultar([...new Set(ids.map((id) => fotos[id].archivo))]);
+  const info = await consultar([...new Set(ids.map((id) => fotos[id].archivo))], pedir, pausa);
   const fallas = [];
   const creditos = [];
   fs.rmSync(destino, { recursive: true, force: true });
@@ -90,7 +94,7 @@ export async function importarFotos({ fotos, destino, cache, convertir = true } 
     const crudo = path.join(cache, `${id}.img`);
     if (!fs.existsSync(crudo)) {
       fs.writeFileSync(crudo, await pedir(ii.thumburl ?? ii.url, 'buf'));
-      await dormir(PAUSA_MS);
+      await dormir(pausa);
     }
     if (convertir) {
       try { await sharp(crudo).resize({ width: ANCHO_MAX, withoutEnlargement: true }).webp({ quality: CALIDAD }).toFile(path.join(destino, 'img', `${id}.webp`)); } catch (err) {
@@ -100,7 +104,8 @@ export async function importarFotos({ fotos, destino, cache, convertir = true } 
     }
     creditos.push(creditoDe(id, ii.extmetadata, archivo));
   }
-  fs.writeFileSync(path.join(destino, 'creditos.json'), JSON.stringify(creditos, null, 1));
+  // Sin fallas no hay creditos.json: su presencia es lo que el instalador y el APK toman como "juego completo".
+  if (!fallas.length) fs.writeFileSync(path.join(destino, 'creditos.json'), JSON.stringify(creditos, null, 1));
   return { creditos, fallas };
 }
 

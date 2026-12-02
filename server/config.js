@@ -10,7 +10,7 @@ const raizPorDefecto = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 // Resuelve rutas y puertos a partir de variables de entorno. Sin ninguna, todo vive en el repo (desarrollo).
 //   MI_GYM_DATA      carpeta con la base, los medios propios, los respaldos y el log (instalación)
 //   MI_GYM_IMG       fotos del catálogo (solo lectura)
-//   MI_GYM_IMG_ALIMENTOS  fotos de alimentos y recetas (solo lectura); el credits.json va en la carpeta de arriba
+//   MI_GYM_IMG_ALIMENTOS  fotos de alimentos y recetas (solo lectura); el creditos.json va en la carpeta de arriba
 //   MI_GYM_CATALOGO  carpeta con catalogo.json empaquetado (se carga en la base al arrancar)
 //   MI_GYM_PLATAFORMA  'android' en la app del celular (oculta lo que solo sirve en PC)
 //   MI_GYM_TOKEN     clave de esta corrida: sin ella (cookie) el servidor no contesta (Android: otras apps del celular no lo leen)
