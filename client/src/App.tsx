@@ -17,6 +17,7 @@ const CarreraEnCurso = lazy(() => import('./pages/correr/CarreraEnCurso').then(m
 const HistorialCarreras = lazy(() => import('./pages/correr/HistorialCarreras').then(m => ({ default: m.HistorialCarreras })))
 const Ejercicio = lazy(() => import('./pages/Ejercicio').then(m => ({ default: m.Ejercicio })))
 const Ejercicios = lazy(() => import('./pages/Ejercicios').then(m => ({ default: m.Ejercicios })))
+const Cuestionario = lazy(() => import('./pages/nutricion/Cuestionario').then(m => ({ default: m.Cuestionario })))
 const Progreso = lazy(() => import('./pages/Progreso').then(m => ({ default: m.Progreso })))
 const Rutina = lazy(() => import('./pages/Rutina').then(m => ({ default: m.Rutina })))
 const Rutinas = lazy(() => import('./pages/Rutinas').then(m => ({ default: m.Rutinas })))
@@ -42,6 +43,7 @@ export function App() {
         <Route path="/correr/en-curso" element={<CarreraEnCurso />} />
         <Route path="/correr/historial" element={<HistorialCarreras />} />
         <Route path="/correr/:id" element={<CarreraDetalle />} />
+        <Route path="/nutricion/cuestionario" element={<Cuestionario />} />
         <Route path="/progreso" element={<Progreso />} />
         <Route path="/ajustes" element={<Ajustes />} />
         <Route path="/historial" element={<Historial />} />

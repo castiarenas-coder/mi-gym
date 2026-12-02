@@ -45,4 +45,13 @@ describe('usePlan', () => {
     expect(init.method).toBe('POST')
     expect(JSON.parse(init.body as string)).toEqual({ semana: '2026-11-30' })
   })
+  it('el plan no se vuelve a pedir solo: staleTime infinito y sin refetch al volver a la ventana', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ semana: '2026-11-30', dias: [] }), { status: 201 })))
+    const qc = new QueryClient()
+    const { result } = renderHook(() => usePlan('2026-11-30'), { wrapper: ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children) })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    const o = qc.getQueryCache().find({ queryKey: ['nutricion', 'plan', '2026-11-30'] })!.options as { staleTime?: number; refetchOnWindowFocus?: boolean }
+    expect(o.staleTime).toBe(Infinity)
+    expect(o.refetchOnWindowFocus).toBe(false)
+  })
 })

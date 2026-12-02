@@ -51,6 +51,21 @@ export function usePlan(semana: string, habilitado = true) {
     queryFn: () => enviar<PlanNutri>('POST', '/nutricion/planes', { semana }),
     enabled: habilitado,
     retry: false,
+    // Un plan no cambia solo: las mutaciones lo invalidan. Evita rearmarlo al volver a la ventana.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** "Armar mi plan": POST sin regenerar (el servidor devuelve el de la semana si ya existe). */
+export function useArmarPlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (semana: string) => enviar<PlanNutri>('POST', '/nutricion/planes', { semana }),
+    onSuccess: (plan, semana) => {
+      qc.setQueryData(['nutricion', 'plan', semana], plan)
+      return qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] })
+    },
   })
 }
 

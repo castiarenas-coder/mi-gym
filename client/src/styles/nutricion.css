@@ -1,0 +1,32 @@
+/* Nutrición: cuestionario paso a paso. Usa los tokens y las clases comunes (tarjeta, chip, boton, aviso). */
+.nutri-asistente { max-width: 720px; margin: 0 auto; width: 100%; }
+.nutri-paso { display: grid; gap: var(--espacio); }
+.nutri-ayuda { margin: 0; color: var(--texto-suave); font-size: 0.9rem; }
+.nutri-avance { height: 8px; border-radius: 999px; background: var(--superficie-2); overflow: hidden; }
+.nutri-avance__relleno { height: 100%; background: var(--acento); border-radius: 999px; transition: width 0.2s ease; }
+.nutri-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; }
+.nutri-acciones > .boton:only-child { margin-left: auto; }
+.nutri-fila { display: flex; align-items: center; gap: 10px; min-height: var(--toque); font-weight: 700; }
+.nutri-fila input, .nutri-opcion input, .nutri-alimento input { accent-color: var(--acento); width: 20px; height: 20px; margin: 0; }
+.nutri-pregunta { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.nutri-pregunta legend { padding: 0; margin-bottom: 8px; text-transform: none; font-size: 0.95rem; color: var(--texto); }
+.nutri-oculto { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:has(.nutri-oculto:focus-visible) { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+.nutri-lista { display: grid; gap: 8px; }
+.nutri-opcion { display: flex; align-items: center; gap: 12px; min-height: var(--toque); padding: 0 14px; border-radius: var(--radio-m); border: 1px solid var(--borde); background: var(--superficie); font-weight: 700; }
+.nutri-opcion--on { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+
+.nutri-grupo { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.nutri-grupo__cabeza { display: flex; align-items: center; justify-content: space-between; }
+.nutri-grupo__titulo { margin: 0; font-size: 1rem; }
+.nutri-alimentos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.nutri-alimento { display: flex; align-items: center; gap: 8px; min-height: var(--toque); padding: 6px 10px; border-radius: var(--radio-m); border: 1px solid var(--borde); background: var(--superficie); font-size: 0.9rem; }
+.nutri-alimento--on { border-color: var(--acento); }
+.nutri-foto { width: 36px; height: 36px; flex: none; border-radius: var(--radio-s); object-fit: cover; background: var(--superficie-2); }
+.nutri-foto--icono { display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: var(--texto-suave); }
+
+.nutri-resumen { margin: 0; display: grid; gap: 8px; }
+.nutri-resumen__fila { display: grid; grid-template-columns: 9rem 1fr; gap: 8px; }
+.nutri-resumen dt { color: var(--texto-suave); font-weight: 700; }
+.nutri-resumen dd { margin: 0; }
