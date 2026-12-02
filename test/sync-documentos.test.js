@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
-import { cambiosLocales, aplicarDocumento, registrarAlias } from '../server/sync/documentos.js';
+import { cambiosLocales, aplicarDocumento, registrarAlias, fusionarPersona } from '../server/sync/documentos.js';
 import { sincronizar } from '../server/sync/motor.js';
 import { crearRemotoEnMemoria } from './helpers-remoto.js';
 
@@ -832,4 +832,116 @@ test('una clase con youtube_id inválido se rechaza y no se guarda', () => {
   const d = docs(a, 'clase')[0];
   assert.throws(() => aplicarDocumento(b, { ...d, datos: { ...d.datos, youtube_id: 'no valido' } }), /youtube_id/);
   assert.equal(clases(b).length, 0);
+});
+
+// ---------- nutrición: cuestionario y planes ----------
+
+function conNutricion() {
+  const db = conDatos();
+  db.exec(`
+    INSERT INTO nutricion_perfil (persona_id, datos) VALUES (${ANA}, '{"paso":3,"objetivo":"bajar"}');
+    INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado)
+      VALUES (${ANA}, '2026-12-07', 0, 1, '{"kcal":2000}', '{"dias":[]}', '2026-12-02T10:00:00.000Z'),
+             (${ANA}, '2026-12-14', 1, 1, '{"kcal":2100}', '{"dias":[1]}', '2026-12-09T10:00:00.000Z');
+  `);
+  return db;
+}
+const nutriPerfil = (db) => filas(db, 'SELECT p.uid p, n.datos, n.actualizado FROM nutricion_perfil n JOIN personas p ON p.id = n.persona_id ORDER BY p.uid');
+const nutriPlanes = (db) => filas(db, `SELECT p.uid p, n.semana, n.semilla, n.version_catalogo, n.objetivos, n.contenido, n.generado, n.actualizado
+  FROM nutricion_planes n JOIN personas p ON p.id = n.persona_id ORDER BY p.uid, n.semana`);
+const copiarNutri = (origen, destino) => {
+  const orden = ['nutri_perfil', 'nutri_plan'];
+  return cambiosLocales(origen, null).filter(d => orden.includes(d.tipo)).sort((x, y) => orden.indexOf(x.tipo) - orden.indexOf(y.tipo))
+    .map(d => aplicarDocumento(destino, d));
+};
+
+test('un perfil y un plan de nutrición nuevos salen en cambiosLocales con sus datos', () => {
+  const db = conNutricion();
+  const ana = uidPersona(db, 'Ana');
+  const [np] = docs(db, 'nutri_perfil');
+  assert.equal(np.clave, ana);
+  assert.deepEqual(np.datos, { persona: ana, datos: { paso: 3, objetivo: 'bajar' } });
+  const planes = docs(db, 'nutri_plan');
+  assert.deepEqual(planes.map(d => d.clave).sort(), [`${ana}|2026-12-07`, `${ana}|2026-12-14`]);
+  const p1 = planes.find(d => d.clave.endsWith('12-07'));
+  assert.deepEqual(p1.datos, { persona: ana, semana: '2026-12-07', semilla: 0, version_catalogo: 1, objetivos: { kcal: 2000 }, contenido: { dias: [] }, generado: '2026-12-02T10:00:00.000Z' });
+});
+
+test('aplicar nutri_perfil y nutri_plan crea, actualiza y borra', () => {
+  const a = conNutricion();
+  const b = base();
+  copiar(a, b);
+  assert.deepEqual(copiarNutri(a, b), ['aplicado', 'aplicado', 'aplicado']);
+  assert.deepEqual(nutriPerfil(b), nutriPerfil(a));
+  assert.deepEqual(nutriPlanes(b), nutriPlanes(a));
+  esperar();
+  a.exec(`UPDATE nutricion_perfil SET datos = '{"paso":5}'; UPDATE nutricion_planes SET contenido = '{"dias":[2]}' WHERE semana = '2026-12-07'`);
+  assert.deepEqual(copiarNutri(a, b).filter(r => r !== 'ignorado'), ['aplicado', 'aplicado']);
+  assert.deepEqual(nutriPerfil(b), nutriPerfil(a));
+  assert.deepEqual(nutriPlanes(b), nutriPlanes(a));
+  assert.equal(aplicarDocumento(b, docs(a, 'nutri_plan')[0]), 'ignorado');
+  const corte = corteDb(a);
+  esperar(10);
+  a.exec("DELETE FROM nutricion_planes WHERE semana = '2026-12-14'; DELETE FROM nutricion_perfil");
+  const lapidas = cambiosLocales(a, corte).filter(d => d.borrado);
+  assert.deepEqual(lapidas.map(d => d.tipo).sort(), ['nutri_perfil', 'nutri_plan']);
+  const corteB = corteDb(b);
+  esperar(10);
+  for (const l of lapidas) assert.equal(aplicarDocumento(b, l), 'aplicado');
+  assert.deepEqual(nutriPlanes(b), nutriPlanes(a));
+  assert.equal(nutriPerfil(b).length, 0);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo IN ('nutri_perfil', 'nutri_plan')").length, 0);
+  assert.deepEqual(cambiosLocales(b, corteB), []);
+  assert.equal(aplicarDocumento(b, { ...lapidas[0], actualizado: '2000-01-01T00:00:00.000Z' }), 'ignorado');
+});
+
+test('nutrición de una persona que aún no llegó queda en espera', () => {
+  const a = conNutricion();
+  const b = base();
+  for (const tipo of ['nutri_perfil', 'nutri_plan']) for (const d of docs(a, tipo)) assert.equal(aplicarDocumento(b, d), 'en_espera');
+  assert.equal(nutriPerfil(b).length, 0);
+  assert.equal(nutriPlanes(b).length, 0);
+});
+
+test('ida y vuelta de nutrición con crearRemotoEnMemoria entre dos bases', async () => {
+  const [A, B, remoto] = [conNutricion(), base(), crearRemotoEnMemoria()];
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(remoto.documentos().map(d => d.tipo).filter(t => t.startsWith('nutri')).sort(), ['nutri_perfil', 'nutri_plan', 'nutri_plan']);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.equal(r.enEspera, 0);
+  assert.deepEqual(nutriPerfil(B), nutriPerfil(A));
+  assert.deepEqual(nutriPlanes(B), nutriPlanes(A));
+  esperar(10);
+  B.exec(`UPDATE nutricion_perfil SET datos = '{"paso":7}'; DELETE FROM nutricion_planes WHERE semana = '2026-12-14'`);
+  await sincronizar(B, remoto, {});
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(nutriPerfil(A), nutriPerfil(B));
+  assert.deepEqual(nutriPlanes(A).map(p => p.semana), ['2026-12-07']);
+  for (const db of [A, B]) assert.deepEqual(await sincronizar(db, remoto, {}), { subidos: 0, bajados: 0, enEspera: 0, rechazados: 0 });
+});
+
+test('borrar la persona en A borra su nutrición en B', async () => {
+  const [A, B, remoto] = [conNutricion(), base(), crearRemotoEnMemoria()];
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  esperar(10);
+  A.exec("DELETE FROM personas WHERE nombre = 'Ana'");
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  assert.equal(nutriPerfil(B).length, 0);
+  assert.equal(nutriPlanes(B).length, 0);
+  assert.equal(filas(B, "SELECT 1 FROM sync_borrados WHERE tipo LIKE 'nutri%'").length, 0);
+});
+
+test('unificar personas pasa el cuestionario y los planes de nutrición a la conservada', () => {
+  const db = conNutricion();
+  db.exec("INSERT INTO personas (nombre, color, creada) VALUES ('Beto', '#000', 'x')");
+  const beto = db.prepare("SELECT id FROM personas WHERE nombre = 'Beto'").get().id;
+  const ana = db.prepare("SELECT id FROM personas WHERE nombre = 'Ana'").get().id;
+  db.prepare("INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado) VALUES (?, '2026-12-21', 0, 1, '{}', '{}', 'g')").run(beto);
+  assert.ok(fusionarPersona(db, ana, beto) >= 3);
+  assert.deepEqual(filas(db, 'SELECT semana FROM nutricion_planes WHERE persona_id = ? ORDER BY semana', beto).map(r => r.semana), ['2026-12-07', '2026-12-14', '2026-12-21']);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_perfil WHERE persona_id = ?', beto).length, 1);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_planes WHERE persona_id = ?', ana).length, 0);
 });

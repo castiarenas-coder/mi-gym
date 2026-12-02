@@ -46,6 +46,8 @@ const COLUMNAS = {
   carreras: 'persona_id, inicio, fin, duracion_s, distancia_m, modo, objetivo, plan_id, plan_dia, nota, parciales, recorrido, mejor_5k_s, mejor_10k_s',
   mis_clases_categorias: 'persona_id, nombre, orden',
   mis_clases: 'persona_id, categoria_ref, titulo, youtube_id, minutos, orden',
+  nutricion_perfil: 'persona_id, datos',
+  nutricion_planes: 'persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado',
 };
 const TRIGGERS_DOCUMENTO = [['personas', 'persona'], ['rutinas', 'rutina'], ['sesiones', 'sesion']];
 const TRIGGERS_NATURALES = [
@@ -79,6 +81,26 @@ function sqlTriggersDocumento(t, tipo) {
       -- OR IGNORE: en un borrado en cascada la lápida ya la dejó la persona, con su fecha.
       CREATE TRIGGER ${t}_baja AFTER DELETE ON ${t} BEGIN
         INSERT OR IGNORE INTO sync_borrados (tipo, clave, fecha) VALUES ('${tipo}', OLD.uid, ${AHORA});
+      END;`;
+}
+
+// Disparadores de un documento de clave natural (sin uid propio: la clave se arma con el uid de la persona). Mismo SQL
+// que la migración 6 genera para `perfil`, `medidas` y `favoritos`; la 6 no se toca porque está publicada.
+function sqlTriggersNatural(t, tipo, claveSql, where) {
+  return `
+      CREATE TRIGGER ${t}_alta AFTER INSERT ON ${t} WHEN NEW.actualizado IS NULL BEGIN
+        UPDATE ${t} SET actualizado = ${AHORA} WHERE ${where('NEW')};
+      END;
+      CREATE TRIGGER ${t}_cambio AFTER UPDATE OF ${COLUMNAS[t]} ON ${t} WHEN NEW.actualizado IS OLD.actualizado BEGIN
+        UPDATE ${t} SET actualizado = ${MONOTONO} WHERE ${where('NEW')};
+      END;
+      CREATE TRIGGER ${t}_recrea AFTER INSERT ON ${t} BEGIN
+        DELETE FROM sync_borrados WHERE tipo = '${tipo}' AND clave = (SELECT ${claveSql('NEW')} FROM personas p WHERE p.id = NEW.persona_id);
+      END;
+      -- Si la persona ya no existe (borrado en cascada) no hay clave que registrar: su propia lápida cubre todo.
+      CREATE TRIGGER ${t}_baja AFTER DELETE ON ${t} BEGIN
+        INSERT OR IGNORE INTO sync_borrados (tipo, clave, fecha)
+          SELECT '${tipo}', ${claveSql('OLD')}, ${AHORA} FROM personas p WHERE p.id = OLD.persona_id;
       END;`;
 }
 
@@ -526,6 +548,57 @@ export const MIGRACIONES = [
       END;
 
       -- La versión anterior ignoró los 'clase' y 'clase_categoria' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
+      DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
+    `,
+  },
+  {
+    // Nutrición: cuestionario (uno por persona) y planes semanales (uno por persona y semana). Documentos sincronizados de
+    // clave natural, como `perfil`: `nutri_perfil` por uid de la persona y `nutri_plan` por uid de la persona + semana.
+    version: 9,
+    sql: `
+      CREATE TABLE nutricion_perfil (
+        persona_id INTEGER PRIMARY KEY REFERENCES personas(id) ON DELETE CASCADE,
+        datos TEXT NOT NULL,
+        actualizado TEXT
+      );
+      CREATE TABLE nutricion_planes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        semana TEXT NOT NULL,
+        semilla INTEGER NOT NULL,
+        version_catalogo INTEGER NOT NULL,
+        objetivos TEXT NOT NULL,
+        contenido TEXT NOT NULL,
+        generado TEXT NOT NULL,
+        actualizado TEXT,
+        UNIQUE (persona_id, semana)
+      );
+      ${sqlTriggersNatural('nutricion_perfil', 'nutri_perfil', () => 'p.uid', (r) => `persona_id = ${r}.persona_id`)}
+      ${sqlTriggersNatural('nutricion_planes', 'nutri_plan', (r) => `p.uid || '|' || ${r}.semana`,
+        (r) => `persona_id = ${r}.persona_id AND semana = ${r}.semana`)}
+
+      -- Igual que el de la migración 8, con el cuestionario y los planes de nutrición de la persona.
+      DROP TRIGGER personas_baja;
+      CREATE TRIGGER personas_baja BEFORE DELETE ON personas BEGIN
+        INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha)
+          SELECT k.tipo, k.clave, ${AHORA} FROM (
+            SELECT 'persona' AS tipo, OLD.uid AS clave
+            UNION ALL SELECT 'rutina', uid FROM rutinas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'sesion', uid FROM sesiones WHERE persona_id = OLD.id
+            UNION ALL SELECT 'carrera', uid FROM carreras WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase_categoria', uid FROM mis_clases_categorias WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase', uid FROM mis_clases WHERE persona_id = OLD.id
+            UNION ALL SELECT 'medida', OLD.uid || '|' || fecha FROM medidas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'perfil', OLD.uid FROM perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'favorito', OLD.uid || '|' || ejercicio_id FROM favoritos WHERE persona_id = OLD.id
+            UNION ALL SELECT 'nutri_perfil', OLD.uid FROM nutricion_perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'nutri_plan', OLD.uid || '|' || semana FROM nutricion_planes WHERE persona_id = OLD.id
+          ) k;
+        INSERT OR REPLACE INTO sync_muertas (persona, fecha)
+          SELECT clave, fecha FROM sync_borrados WHERE tipo = 'persona' AND clave = OLD.uid;
+      END;
+
+      -- Una versión anterior ignoró los 'nutri_perfil' y 'nutri_plan' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
       DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
     `,
   },

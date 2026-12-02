@@ -6,7 +6,7 @@
 
 import { claveSembrado, esPlantillaSinTocar } from '../plantillas.js';
 
-const TIPOS = ['persona', 'rutina', 'sesion', 'carrera', 'clase_categoria', 'clase', 'medida', 'perfil', 'favorito'];
+const TIPOS = ['persona', 'rutina', 'sesion', 'carrera', 'clase_categoria', 'clase', 'medida', 'perfil', 'favorito', 'nutri_perfil', 'nutri_plan'];
 
 const doc = (tipo, clave, actualizado, datos) => ({ tipo, clave, actualizado, borrado: false, datos });
 const nulo = (v) => (v === undefined ? null : v);
@@ -61,6 +61,13 @@ function leerCarrera(c) {
 const leerCategoriaClase = (c) => doc('clase_categoria', c.uid, c.actualizado, { persona: c.persona_uid, nombre: c.nombre, orden: c.orden });
 const leerClase = (c) => doc('clase', c.uid, c.actualizado, {
   persona: c.persona_uid, categoria_ref: c.categoria_ref, titulo: c.titulo, youtube_id: c.youtube_id, minutos: c.minutos, orden: c.orden,
+});
+
+// Nutrición: el cuestionario viaja entero (`datos` es un JSON) y cada plan semanal con su semilla, objetivos y contenido ya calculado.
+const leerNutriPerfil = (c) => doc('nutri_perfil', c.persona_uid, c.actualizado, { persona: c.persona_uid, datos: desdeJson(c.datos, {}) });
+const leerNutriPlan = (c) => doc('nutri_plan', `${c.persona_uid}|${c.semana}`, c.actualizado, {
+  persona: c.persona_uid, semana: c.semana, semilla: c.semilla, version_catalogo: c.version_catalogo,
+  objetivos: desdeJson(c.objetivos, {}), contenido: desdeJson(c.contenido, {}), generado: c.generado,
 });
 
 /** Documentos modificados o borrados después de `desde` (null = todos). Sin sesiones en curso. */
@@ -120,6 +127,14 @@ export function cambiosLocales(db, desde) {
     'SELECT f.*, p.uid AS persona_uid FROM favoritos f JOIN personas p ON p.id = f.persona_id WHERE f.actualizado > ?').all(d))
     out.push(doc('favorito', `${f.persona_uid}|${f.ejercicio_id}`, f.actualizado, { persona: f.persona_uid, ejercicio_id: f.ejercicio_id }));
 
+  for (const c of db.prepare(
+    'SELECT c.*, p.uid AS persona_uid FROM nutricion_perfil c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
+    out.push(leerNutriPerfil(c));
+
+  for (const c of db.prepare(
+    'SELECT c.*, p.uid AS persona_uid FROM nutricion_planes c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
+    out.push(leerNutriPlan(c));
+
   for (const b of db.prepare('SELECT tipo, clave, fecha, por_alias FROM sync_borrados WHERE fecha > ?').all(d))
     out.push({ tipo: b.tipo, clave: b.clave, actualizado: b.fecha, borrado: true, datos: b.por_alias ? { por_alias: true } : null });
 
@@ -171,6 +186,10 @@ function matarAnteriores(db, personaLocalId, uid, T) {
     muere('perfil', uid, 'DELETE FROM perfil WHERE persona_id = ?', personaLocalId);
   for (const r of db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
     muere('favorito', `${uid}|${r.ejercicio_id}`, 'DELETE FROM favoritos WHERE persona_id = ? AND ejercicio_id = ?', personaLocalId, r.ejercicio_id);
+  for (const r of db.prepare('SELECT 1 FROM nutricion_perfil WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
+    muere('nutri_perfil', uid, 'DELETE FROM nutricion_perfil WHERE persona_id = ?', personaLocalId);
+  for (const r of db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
+    muere('nutri_plan', `${uid}|${r.semana}`, 'DELETE FROM nutricion_planes WHERE persona_id = ? AND semana = ?', personaLocalId, r.semana);
 }
 // Instante con el reloj de la base (el mismo de los disparadores), siempre posterior a `minimo` y al último envío,
 // para que lo re-estampado cuente como cambio local pendiente de subir.
@@ -234,7 +253,8 @@ const MANEJADORES = {
           SELECT actualizado FROM rutinas WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM sesiones WHERE persona_id = ?1
           UNION ALL SELECT actualizado FROM carreras WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM medidas WHERE persona_id = ?1
           UNION ALL SELECT actualizado FROM mis_clases_categorias WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM mis_clases WHERE persona_id = ?1
-          UNION ALL SELECT actualizado FROM perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM favoritos WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
+          UNION ALL SELECT actualizado FROM perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM favoritos WHERE persona_id = ?1
+          UNION ALL SELECT actualizado FROM nutricion_perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM nutricion_planes WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
       if (nueva) {
         db.prepare('UPDATE personas SET actualizado = ? WHERE id = ?').run(ahoraDespues(db, d.actualizado), local.id);
         matarAnteriores(db, local.id, d.clave, d.actualizado);
@@ -250,7 +270,9 @@ const MANEJADORES = {
         ...db.prepare('SELECT uid FROM mis_clases WHERE persona_id = ?').all(local.id).map(r => ['clase', r.uid]),
         ...db.prepare('SELECT fecha FROM medidas WHERE persona_id = ?').all(local.id).map(r => ['medida', `${d.clave}|${r.fecha}`]),
         ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(local.id).map(() => ['perfil', d.clave]),
-        ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(local.id).map(r => ['favorito', `${d.clave}|${r.ejercicio_id}`])];
+        ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(local.id).map(r => ['favorito', `${d.clave}|${r.ejercicio_id}`]),
+        ...db.prepare('SELECT 1 FROM nutricion_perfil WHERE persona_id = ?').all(local.id).map(() => ['nutri_perfil', d.clave]),
+        ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(local.id).map(r => ['nutri_plan', `${d.clave}|${r.semana}`])];
       db.prepare('DELETE FROM personas WHERE id = ?').run(local.id);
       for (const [t, c] of claves) quitarLapida(db, t, c);
       db.prepare('INSERT OR REPLACE INTO sync_muertas (persona, fecha) VALUES (?, ?)').run(d.clave, d.actualizado);
@@ -460,6 +482,47 @@ const MANEJADORES = {
       quitarLapida(db, 'favorito', d.clave);
     },
   },
+
+  nutri_perfil: {
+    local: (db, clave) => db.prepare('SELECT f.persona_id, f.actualizado FROM nutricion_perfil f JOIN personas p ON p.id = f.persona_id WHERE p.uid = ?').get(clave),
+    escribir(db, d) {
+      const x = d.datos;
+      const pid = personaOReviva(db, x.persona, d);
+      if (typeof pid === 'string') return pid;
+      db.prepare(`INSERT INTO nutricion_perfil (persona_id, datos, actualizado) VALUES (?, ?, ?)
+        ON CONFLICT (persona_id) DO UPDATE SET datos = excluded.datos`).run(pid, aJson(x.datos, '{}'), d.actualizado);
+      db.prepare('UPDATE nutricion_perfil SET actualizado = ? WHERE persona_id = ?').run(d.actualizado, pid);
+      return 'aplicado';
+    },
+    borrar(db, d) {
+      db.prepare('DELETE FROM nutricion_perfil WHERE persona_id = (SELECT id FROM personas WHERE uid = ?)').run(d.clave);
+      quitarLapida(db, 'nutri_perfil', d.clave);
+    },
+  },
+
+  nutri_plan: {
+    local(db, clave) {
+      const [uid, semana] = clave.split('|');
+      return db.prepare('SELECT m.persona_id, m.actualizado FROM nutricion_planes m JOIN personas p ON p.id = m.persona_id WHERE p.uid = ? AND m.semana = ?').get(uid, semana);
+    },
+    escribir(db, d) {
+      const x = d.datos;
+      const pid = personaOReviva(db, x.persona, d);
+      if (typeof pid === 'string') return pid;
+      db.prepare(`INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado, actualizado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (persona_id, semana) DO UPDATE SET semilla = excluded.semilla, version_catalogo = excluded.version_catalogo,
+          objetivos = excluded.objetivos, contenido = excluded.contenido, generado = excluded.generado`)
+        .run(pid, x.semana, x.semilla ?? 0, x.version_catalogo ?? 1, aJson(x.objetivos, '{}'), aJson(x.contenido, '{}'), x.generado ?? '', d.actualizado);
+      db.prepare('UPDATE nutricion_planes SET actualizado = ? WHERE persona_id = ? AND semana = ?').run(d.actualizado, pid, x.semana);
+      return 'aplicado';
+    },
+    borrar(db, d) {
+      const [uid, semana] = d.clave.split('|');
+      db.prepare('DELETE FROM nutricion_planes WHERE semana = ? AND persona_id = (SELECT id FROM personas WHERE uid = ?)').run(semana, uid);
+      quitarLapida(db, 'nutri_plan', d.clave);
+    },
+  },
 };
 
 /**
@@ -493,7 +556,7 @@ function despachar(db, d) {
         if (d.actualizado < alias.actualizado) return 'ignorado'; // con la misma marca gana el borrado, como en la nube
         db.prepare('DELETE FROM sync_alias WHERE origen = ?').run(d.clave);
       }
-    } else if (!d.datos?.por_alias && (d.tipo === 'medida' || d.tipo === 'perfil' || d.tipo === 'favorito')) {
+    } else if (!d.datos?.por_alias && (d.tipo === 'medida' || d.tipo === 'perfil' || d.tipo === 'favorito' || d.tipo === 'nutri_perfil' || d.tipo === 'nutri_plan')) {
       // (Las lápidas por_alias son las que deja unificar al mover un documento de clave: no son un borrado del usuario.)
       const [uid, resto] = d.clave.split(/\|(.*)/s);
       const destino = resolverAlias(db, uid);
@@ -604,7 +667,9 @@ export function quitarPersonaFusionada(db, id, uid) {
     ...db.prepare('SELECT uid FROM mis_clases WHERE persona_id = ?').all(id).map(r => ['clase', r.uid]),
     ...db.prepare('SELECT fecha FROM medidas WHERE persona_id = ?').all(id).map(r => ['medida', `${uid}|${r.fecha}`]),
     ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(id).map(() => ['perfil', uid]),
-    ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(id).map(r => ['favorito', `${uid}|${r.ejercicio_id}`])];
+    ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(id).map(r => ['favorito', `${uid}|${r.ejercicio_id}`]),
+    ...db.prepare('SELECT 1 FROM nutricion_perfil WHERE persona_id = ?').all(id).map(() => ['nutri_perfil', uid]),
+    ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(id).map(r => ['nutri_plan', `${uid}|${r.semana}`])];
   db.prepare('DELETE FROM ajustes WHERE clave = ?').run(claveSembrado(id));
   db.prepare('DELETE FROM personas WHERE id = ?').run(id);
   for (const [tipo, clave] of claves) quitarLapida(db, tipo, clave);
@@ -718,6 +783,38 @@ export function fusionarPersona(db, origenId, destinoId, { receptor = false } = 
     cerrarClave('favorito', `${origenUid}|${f.ejercicio_id}`, piso);
     tocado++;
   }
+  const perfilNutri = db.prepare('SELECT * FROM nutricion_perfil WHERE persona_id = ?').get(origenId);
+  if (perfilNutri) {
+    const previo = db.prepare('SELECT actualizado FROM nutricion_perfil WHERE persona_id = ?').get(destinoId);
+    const piso = mayorDe(t, masUno(db, perfilNutri.actualizado), previo && masUno(db, previo.actualizado));
+    const gana = !previo || perfilNutri.actualizado > previo.actualizado;
+    if (!previo) db.prepare('INSERT INTO nutricion_perfil (persona_id, datos) VALUES (?, ?)').run(destinoId, perfilNutri.datos);
+    else if (gana) db.prepare('UPDATE nutricion_perfil SET datos = ? WHERE persona_id = ?').run(perfilNutri.datos, destinoId);
+    if (receptor && gana) aSubir.push(`nutri_perfil|${destinoUid}`);
+    if (gana || (previo && !receptor)) estampar('nutricion_perfil', 'persona_id = ?', [destinoId], perfilNutri.actualizado, piso);
+    db.prepare('DELETE FROM nutricion_perfil WHERE persona_id = ?').run(origenId);
+    cerrarClave('nutri_perfil', origenUid, piso);
+    tocado++;
+  }
+
+  for (const p of db.prepare('SELECT * FROM nutricion_planes WHERE persona_id = ?').all(origenId)) {
+    const previo = db.prepare('SELECT actualizado FROM nutricion_planes WHERE persona_id = ? AND semana = ?').get(destinoId, p.semana);
+    const piso = mayorDe(t, masUno(db, p.actualizado), previo && masUno(db, previo.actualizado));
+    const gana = !previo || p.actualizado > previo.actualizado;
+    const datos = [p.semilla, p.version_catalogo, p.objetivos, p.contenido, p.generado];
+    if (!previo) {
+      db.prepare('INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(destinoId, p.semana, ...datos);
+    } else if (gana) {
+      db.prepare('UPDATE nutricion_planes SET semilla = ?, version_catalogo = ?, objetivos = ?, contenido = ?, generado = ? WHERE persona_id = ? AND semana = ?')
+        .run(...datos, destinoId, p.semana);
+    }
+    if (receptor && gana) aSubir.push(`nutri_plan|${destinoUid}|${p.semana}`);
+    if (gana || (previo && !receptor)) estampar('nutricion_planes', 'persona_id = ? AND semana = ?', [destinoId, p.semana], p.actualizado, piso);
+    db.prepare('DELETE FROM nutricion_planes WHERE persona_id = ? AND semana = ?').run(origenId, p.semana);
+    cerrarClave('nutri_plan', `${origenUid}|${p.semana}`, piso);
+    tocado++;
+  }
   if (aSubir.length) marcarResubir(db, aSubir);
   return tocado;
 }
@@ -764,8 +861,9 @@ function aplicarHijoDeAlias(db, d, destino) {
   if (personaId(db, destino) == null && muerta(db, destino) != null) return documentoMuerto(db, d);
   const x = { ...d.datos, persona: destino };
   const clave = d.tipo === 'medida' ? `${destino}|${x.fecha}`
-    : d.tipo === 'perfil' ? destino
-      : d.tipo === 'favorito' ? `${destino}|${x.ejercicio_id}` : d.clave;
+    : d.tipo === 'perfil' || d.tipo === 'nutri_perfil' ? destino
+      : d.tipo === 'favorito' ? `${destino}|${x.ejercicio_id}`
+        : d.tipo === 'nutri_plan' ? `${destino}|${x.semana}` : d.clave;
   const res = aplicarComun(db, { ...d, clave, datos: x });
   if (res !== 'aplicado' && res !== 'degradado') return res;
   const t = ahoraDespues(db, d.actualizado);
@@ -778,6 +876,8 @@ function aplicarHijoDeAlias(db, d, destino) {
   else if (d.tipo === 'clase') db.prepare('UPDATE mis_clases SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'medida') db.prepare('UPDATE medidas SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND fecha = ?').run(tFila, pid, x.fecha);
   else if (d.tipo === 'perfil') db.prepare('UPDATE perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
+  else if (d.tipo === 'nutri_perfil') db.prepare('UPDATE nutricion_perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
+  else if (d.tipo === 'nutri_plan') db.prepare('UPDATE nutricion_planes SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND semana = ?').run(tFila, pid, x.semana);
   else db.prepare('UPDATE favoritos SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND ejercicio_id = ?').run(tFila, pid, x.ejercicio_id);
   if (clave !== d.clave) db.prepare('INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha, por_alias) VALUES (?, ?, ?, 1)').run(d.tipo, d.clave, t);
   return 'degradado';
@@ -786,7 +886,7 @@ function aplicarHijoDeAlias(db, d, destino) {
 // Borrado (de una medida, perfil o favorito) con la clave de una persona unificada: se traduce a la clave de la conservada.
 // Si es más nuevo que lo local, borra y deja lápida (más nueva) de la clave nueva para que se propague.
 function borrarHijoDeAlias(db, d, destino, resto) {
-  const clave = d.tipo === 'perfil' ? destino : `${destino}|${resto}`;
+  const clave = d.tipo === 'perfil' || d.tipo === 'nutri_perfil' ? destino : `${destino}|${resto}`;
   const res = aplicarComun(db, { ...d, clave });
   if (res !== 'aplicado') return res;
   db.prepare('INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha) VALUES (?, ?, ?)').run(d.tipo, clave, ahoraDespues(db, d.actualizado));

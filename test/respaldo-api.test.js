@@ -66,7 +66,7 @@ test('exportar devuelve todo como descarga JSON con versión y fecha', async () 
   const r = await pedir('/api/respaldo/exportar');
   assert.equal(r.status, 200);
   const datos = r.json;
-  assert.equal(datos.schema_version, 8);
+  assert.equal(datos.schema_version, 9);
   assert.equal(datos.fecha, '2026-11-25T10:00:00.000Z');
   for (const t of tablas) assert.ok(Array.isArray(datos[t]), t);
   assert.equal(datos.rutinas.length, 1 + 2, 'la rutina propia más las 2 de ejemplo de la persona nueva');
@@ -194,6 +194,30 @@ test('exportar e importar conserva carreras y sus puntos', (t) => {
   assert.deepEqual(filas(otra, 'carreras'), filas(s.db, 'carreras'));
   assert.deepEqual(filas(otra, 'carrera_puntos'), filas(s.db, 'carrera_puntos'));
   assert.equal(otra.prepare("SELECT actualizado a FROM carreras WHERE uid = 'c-resp'").get().a, '2026-11-20T10:31:00.000Z');
+});
+
+test('el respaldo incluye y restaura nutricion_perfil y nutricion_planes', (t) => {
+  s.db.prepare(`INSERT INTO nutricion_perfil (persona_id, datos, actualizado) VALUES (1, '{"paso":2}', '2026-11-20T10:00:00.000Z')`).run();
+  s.db.prepare(`INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado, actualizado)
+    VALUES (1, '2026-12-07', 0, 1, '{}', '{"dias":[]}', '2026-12-02T10:00:00.000Z', '2026-11-20T10:05:00.000Z')`).run();
+  const archivo = exportarDatos(s.db);
+  assert.equal(archivo.nutricion_perfil.length, 1);
+  assert.equal(archivo.nutricion_planes.length, 1);
+  const minimo = { ...archivo, personas: archivo.personas.slice(0, 1) };
+  for (const t of ['rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'medidas', 'perfil', 'favoritos', 'ejercicios']) minimo[t] = [];
+  const otra = openDb(path.join(dir, 'otra-nutri.db'));
+  t.after(() => otra.close());
+  importarDatos(otra, minimo);
+  const filas = (db, tabla) => db.prepare(`SELECT * FROM ${tabla} ORDER BY 1`).all().map(f => ({ ...f }));
+  assert.deepEqual(filas(otra, 'nutricion_perfil'), filas(s.db, 'nutricion_perfil'));
+  assert.deepEqual(filas(otra, 'nutricion_planes'), filas(s.db, 'nutricion_planes'));
+  assert.equal(otra.prepare('SELECT actualizado a FROM nutricion_planes').get().a, '2026-11-20T10:05:00.000Z');
+  // Filas de una persona que no está en el archivo lo vuelven inválido.
+  const malo = { ...minimo, nutricion_perfil: [{ ...archivo.nutricion_perfil[0], persona_id: 999 }] };
+  assert.throws(() => importarDatos(otra, malo), /nutricion_perfil/);
+  const malo2 = { ...minimo, nutricion_planes: [{ ...archivo.nutricion_planes[0], persona_id: 999 }] };
+  assert.throws(() => importarDatos(otra, malo2), /nutricion_planes/);
+  s.db.exec('DELETE FROM nutricion_planes; DELETE FROM nutricion_perfil');
 });
 
 test('el respaldo incluye y restaura mis_clases y mis_clases_categorias', (t) => {

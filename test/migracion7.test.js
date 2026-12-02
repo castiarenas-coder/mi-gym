@@ -34,8 +34,8 @@ const carrera = (db, uid = null) => db.prepare(`INSERT INTO carreras (uid, perso
 test('la migración 7 conserva todas las filas y crea carreras y carrera_puntos', () => {
   const db = baseV6();
   const antes = conteos(db);
-  assert.equal(migrar(db), 8);
-  assert.equal(versionActual(db), 8);
+  assert.equal(migrar(db), 9);
+  assert.equal(versionActual(db), 9);
   assert.deepEqual(conteos(db), antes);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM carreras').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM carrera_puntos').get().n, 0);
@@ -121,8 +121,8 @@ test('borrar una persona deja lápidas de rutina, sesión, medida, perfil, favor
 test('volver a migrar no falla ni duplica', () => {
   const db = baseV6();
   const antes = conteos(db);
-  assert.equal(migrar(db), 8);
-  assert.equal(migrar(db), 8);
+  assert.equal(migrar(db), 9);
+  assert.equal(migrar(db), 9);
   assert.deepEqual(conteos(db), antes);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'carreras_%'").get().n, 5);
 });
@@ -132,7 +132,7 @@ test('la migración 8 reinicia la bajada (una versión anterior pasó de largo l
   db.exec('PRAGMA foreign_keys = ON');
   migrar(db, MIGRACIONES.filter(m => m.version <= 7));
   for (const k of ['cursor', 'eco', 'pendientes', 'rechazados', 'ultimo_envio']) db.prepare('INSERT INTO sync_estado (clave, valor) VALUES (?, ?)').run(k, 'x');
-  assert.equal(migrar(db), 8);
+  assert.equal(migrar(db), 9);
   assert.deepEqual(db.prepare('SELECT clave FROM sync_estado').all().map(r => r.clave), ['ultimo_envio']);
 });
 
