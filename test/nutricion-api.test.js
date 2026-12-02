@@ -26,7 +26,7 @@ const nueva = async nombre => (await s.pedir('/api/personas', { method: 'POST', 
 const perfilBase = id => api(id, '/api/perfil', { method: 'PUT', body: { altura_cm: 170, edad: 30, sexo: 'mujer', actividad: 'moderado' } });
 const peso = (id, kg, fecha = '2026-12-01') => api(id, '/api/medidas', { method: 'POST', body: { fecha, peso_kg: kg } });
 const cuestionario = (id, datos) => api(id, '/api/nutricion/perfil', { method: 'PUT', body: { datos } });
-const DATOS = { objetivo: 'bajar_grasa', ritmo: 0.25, momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'], aviso_aceptado: true };
+const DATOS = { objetivo: 'bajar_grasa', ritmo: 0.25, momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'], aviso_aceptado: '2026-12-01T15:00:00.000Z' };
 const esperar = () => new Promise(r => setTimeout(r, 5));
 
 async function listo(nombre) {
@@ -47,6 +47,12 @@ test('PUT y GET de perfil, y perfil.objetivo queda traducido', async () => {
   const put = await cuestionario(id, { ...DATOS, objetivo: 'ganar_musculo' });
   assert.equal(put.status, 200);
   assert.equal(put.json.datos.objetivo, 'ganar_musculo');
+  assert.deepEqual(Object.keys(put.json).sort(), ['bloqueado', 'datos', 'desactualizado', 'dias_entreno_sugeridos', 'faltan', 'objetivos']);
+  assert.equal(put.json.bloqueado, null);
+  assert.deepEqual(put.json.faltan, []);
+  assert.ok(put.json.objetivos.kcal > 1000);
+  assert.equal(put.json.desactualizado, false);
+  assert.deepEqual(put.json.dias_entreno_sugeridos, []);
   const g = (await api(id, '/api/nutricion/perfil')).json;
   assert.equal(g.datos.objetivo, 'ganar_musculo');
   assert.equal(g.bloqueado, null);
@@ -65,7 +71,7 @@ test('PUT de perfil valida campos con mensajes en español', async () => {
     { momentos: ['desayuno', 'colacion_manana', 'colacion_noche'] }, { momentos: ['desayuno', 'desayuno', 'cena', 'almuerzo'] },
     { momentos: ['desayuno', 'almuerzo'] }, { tiempo: 20 }, { presupuesto: 4 },
     { entreno: { dias: [7], momento: 'tarde' } }, { entreno: { dias: [1], momento: 'siesta' } },
-    { disponibles: ['no-existe'] }, { no_me_gusta: ['no-existe'] }, { aviso_aceptado: 'si' }, { raro: 1 },
+    { disponibles: ['no-existe'] }, { no_me_gusta: ['no-existe'] }, { aviso_aceptado: true }, { aviso_aceptado: 'ayer' }, { raro: 1 },
   ];
   for (const m of malos) {
     const r = await cuestionario(id, m);
@@ -75,6 +81,7 @@ test('PUT de perfil valida campos con mensajes en español', async () => {
   const ok = await cuestionario(id, { restricciones: ['vegano'], alergias: ['mani'], no_como: ['cerdo'], tiempo: 10, presupuesto: 2,
     disponibles: ['arroz-blanco'], no_me_gusta: ['limon'], entreno: { dias: [0, 2], momento: 'tarde' }, momentos: ['desayuno', 'almuerzo', 'cena'] });
   assert.equal(ok.status, 200);
+  assert.equal((await cuestionario(id, { aviso_aceptado: null })).status, 200);
 });
 
 test('faltan datos: POST /planes responde 400 con faltan', async () => {

@@ -58,7 +58,8 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
         && Array.isArray(v.dias) && new Set(v.dias).size === v.dias.length && v.dias.every(x => Number.isInteger(x) && x >= 0 && x <= 6)
         && (v.momento === null || v.momento === undefined || Object.hasOwn(HUECO, v.momento))) || 'El entrenamiento no es válido (días de 0 a 6 y momento mañana, mediodía, tarde o noche)',
       agua_ml: v => v === null || (numero(v) && v >= 500 && v <= 10000) || 'El agua debe estar entre 500 y 10000 ml',
-      aviso_aceptado: v => typeof v === 'boolean' || 'El aviso aceptado debe ser sí o no',
+      // Fecha y hora (ISO) en que la persona aceptó el aviso, o null si todavía no.
+      aviso_aceptado: v => v === null || (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v))) || 'El aviso aceptado debe ser una fecha y hora válida o null',
       paso: v => (Number.isInteger(v) && v >= 0 && v <= 20) || 'El paso del cuestionario no es válido',
       peso_objetivo: v => v === null || (numero(v) && v >= 20 && v <= 400) || 'El peso objetivo debe estar entre 20 y 400 kg',
       embarazo: v => typeof v === 'boolean' || 'Embarazo o lactancia debe ser sí o no',
@@ -94,22 +95,25 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     return marcas.some(m => m > plan.generado);
   }
 
-  router.get('/perfil', (req, res) => {
-    const { perfil, peso_kg } = perfilYPeso(req.persona);
-    const np = leerNp(req.persona);
+  function respuestaPerfil(persona) {
+    const { perfil, peso_kg } = perfilYPeso(persona);
+    const np = leerNp(persona);
     const bloq = bloqueo(perfil, np);
     const faltan = faltantes(perfil, peso_kg);
     if (!np) faltan.push('cuestionario');
-    res.json({
+    return {
       datos: np?.datos ?? {},
       objetivos: bloq || faltan.length ? null : objetivos(perfil, peso_kg, np),
       bloqueado: bloq,
       faltan,
-      desactualizado: desactualizado(req.persona, np),
-      dias_entreno_sugeridos: diasDeEntreno(req.persona),
-    });
-  });
+      desactualizado: desactualizado(persona, np),
+      dias_entreno_sugeridos: diasDeEntreno(persona),
+    };
+  }
 
+  router.get('/perfil', (req, res) => res.json(respuestaPerfil(req.persona)));
+
+  // PUT reemplaza `datos` completo: el cliente siempre manda el objeto entero.
   router.put('/perfil', (req, res) => {
     const body = req.body ?? {};
     const datos = body.datos !== undefined ? body.datos : body;
@@ -124,7 +128,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       if (actual !== objetivo) db.prepare('UPDATE perfil SET objetivo = ? WHERE persona_id = ?').run(objetivo, req.persona);
     }
     avisar();
-    res.json({ datos });
+    res.json(respuestaPerfil(req.persona));
   });
 
   // ---- Catálogo ----
