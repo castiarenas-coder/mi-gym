@@ -42,14 +42,22 @@ function validar({ alimentos, recetas, fotos }) {
       if (!Number.isFinite(p[k]) || p[k] < 0) err(`${a.id}: por100.${k} inválido`);
     }
     const calc = 4 * p.prot + 4 * p.carb + 9 * p.grasa;
-    // ±15 %, con 20 kcal de holgura absoluta: en verduras, limón o infusiones la cuenta 4/4/9 sobrestima
+    // ±15 %, con 20 kcal de holgura absoluta: en verduras, limón o infusiones la cuenta 4/4/9 sobrestima (solo bajo 60 kcal por 100 g)
     // (la fibra y los ácidos orgánicos aportan menos), y ahí el 15 % cae por debajo del ruido de redondeo.
-    if (Math.abs(p.kcal - calc) > 0.15 * calc && Math.abs(p.kcal - calc) > TOLERANCIA_KCAL) {
+    if (Math.abs(p.kcal - calc) > 0.15 * calc && (p.kcal >= 60 || Math.abs(p.kcal - calc) > TOLERANCIA_KCAL)) {
       err(`${a.id}: kcal ${p.kcal} no cierra con 4/4/9 (${calc.toFixed(0)})`);
     }
     if (![1, 2, 3].includes(a.costo)) err(`${a.id}: costo inválido`);
     if (!Array.isArray(a.tags) || a.tags.some(t => !TAGS.includes(t))) err(`${a.id}: tags inválidos`);
     if (!Array.isArray(a.alergenos) || a.alergenos.some(t => !ALERGENOS.includes(t))) err(`${a.id}: alérgenos inválidos`);
+    else if (Array.isArray(a.tags)) {
+      const t = a.tags; const al = a.alergenos;
+      if (al.includes('gluten') && t.includes('sin_tacc')) err(`${a.id}: tiene gluten pero está marcado sin_tacc`);
+      if (al.includes('leche') && (t.includes('sin_lactosa') || t.includes('vegano'))) err(`${a.id}: tiene leche pero está marcado sin_lactosa o vegano`);
+      if (a.carne && (t.includes('vegetariano') || t.includes('vegano'))) err(`${a.id}: tiene carne pero está marcado vegetariano o vegano`);
+      if (t.includes('vegano') && !(t.includes('vegetariano') && t.includes('sin_lactosa'))) err(`${a.id}: vegano exige vegetariano y sin_lactosa`);
+      if (t.includes('vegetariano') && !t.includes('vegano') && a.id !== 'miel' && !al.includes('leche') && !al.includes('huevo')) err(`${a.id}: vegetariano no vegano sin leche ni huevo entre los alérgenos`);
+    }
     if (a.carne !== null && !CARNES.includes(a.carne)) err(`${a.id}: carne inválida`);
     if (typeof a.basico !== 'boolean') err(`${a.id}: basico debe ser booleano`);
     if (a.fuente === 'usda') {

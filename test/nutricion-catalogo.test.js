@@ -19,9 +19,7 @@ test('cada alimento valida', () => {
     ids.add(a.id);
     assert.ok(GRUPOS.includes(a.grupo), `${a.id}: grupo ${a.grupo}`);
     assert.ok(a.porcion.g > 0 && a.paso_g > 0, `${a.id}: porcion/paso`);
-    const { kcal, prot, carb, grasa } = a.por100;
-    const calc = 4 * prot + 4 * carb + 9 * grasa;
-    assert.ok(Math.abs(kcal - calc) <= 0.15 * calc || Math.abs(kcal - calc) <= 20, `${a.id}: kcal ${kcal} vs ${calc}`);
+    assert.doesNotThrow(() => cargarCatalogo({ alimentos: [a], recetas: [], fotos }), `${a.id}: validador`);
     assert.ok([1, 2, 3].includes(a.costo), `${a.id}: costo`);
     if (a.fuente === 'usda') assert.ok(Number.isInteger(a.fdc_id), `${a.id}: fdc_id`);
     else assert.equal(a.fuente, 'rotulo', `${a.id}: fuente`);
@@ -118,4 +116,21 @@ test('la planilla de revision sale con BOM, separador ";" y las recetas al final
   assert.ok(lineas.some(l => l.startsWith('arroz-blanco;')));
   assert.equal(lineas.filter(l => l.startsWith('receta;') && l !== 'receta;id;nombre;momentos;ingredientes').length, recetas.length);
   assert.ok(lineas.includes('receta;id;nombre;momentos;ingredientes'));
+});
+
+test('coherencia de tags y alergenos en cada alimento', () => {
+  for (const a of alimentos) {
+    const t = new Set(a.tags); const al = new Set(a.alergenos);
+    if (al.has('gluten')) assert.ok(!t.has('sin_tacc'), `${a.id}: gluten y sin_tacc`);
+    if (al.has('leche')) assert.ok(!t.has('sin_lactosa') && !t.has('vegano'), `${a.id}: leche y sin_lactosa/vegano`);
+    if (a.carne) assert.ok(!t.has('vegetariano') && !t.has('vegano'), `${a.id}: carne y vegetariano`);
+    if (t.has('vegano')) assert.ok(t.has('vegetariano') && t.has('sin_lactosa'), `${a.id}: vegano incompleto`);
+    if (t.has('vegetariano') && !t.has('vegano') && a.id !== 'miel') assert.ok(al.has('leche') || al.has('huevo'), `${a.id}: vegetariano sin leche/huevo`);
+  }
+});
+
+test('el validador rechaza incoherencias de tags y alergenos', () => {
+  const malo = clon(alimentos);
+  malo.find(a => a.id === 'pan-frances').tags.push('sin_tacc');
+  assert.throws(() => cargarCatalogo({ alimentos: malo, recetas: [], fotos }), /gluten/);
 });
