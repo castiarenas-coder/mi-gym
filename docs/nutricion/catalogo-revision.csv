@@ -1,0 +1,159 @@
+﻿id;nombre;grupo;porcion;g;kcal;prot;carb;grasa;tags;alergenos;fdc_id;revisar;foto_commons
+arroz-blanco;Arroz blanco (cocido);cereales;1 taza;160;130;2,69;28,17;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;168878;;https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg
+arroz-integral;Arroz integral (cocido);cereales;1 taza;160;123;2,74;25,58;0,97;vegano,vegetariano,sin_tacc,sin_lactosa;;169704;;https://commons.wikimedia.org/wiki/File:Par_cooked_brown_rice_-_stonesoup_cropped.jpg
+fideos-cocidos;Fideos cocidos;cereales;1 taza;140;158;5,8;30,9;0,93;vegano,vegetariano,sin_lactosa;gluten;169737;;https://commons.wikimedia.org/wiki/File:Spaghetti_pasta_as_food.jpg
+avena;Avena arrollada (cruda);cereales;1 cucharada sopera;10;379;13,15;67,7;6,52;vegano,vegetariano,sin_lactosa;gluten;173904;;https://commons.wikimedia.org/wiki/File:Rolled_oats.jpg
+harina-trigo;Harina de trigo 000;cereales;1 cucharada sopera;10;364;10,33;76,31;0,98;vegano,vegetariano,sin_lactosa;gluten;168894;;https://commons.wikimedia.org/wiki/File:All-Purpose_Flour_(4107895947).jpg
+pan-frances;Pan francés (miñón);cereales;1 miñón;40;266;8,85;49,4;3,33;vegano,vegetariano,sin_lactosa;gluten;174924;;https://commons.wikimedia.org/wiki/File:Fresh_made_bread_09.jpg
+pan-integral;Pan integral (lactal);cereales;1 rebanada;30;274;10,67;47,54;4,53;vegano,vegetariano,sin_lactosa;gluten;172686;si;https://commons.wikimedia.org/wiki/File:Vegan_no-knead_whole_wheat_bread_loaf,_sliced,_September_2010.jpg
+quinoa;Quinoa (cocida);cereales;1 taza;185;120;4,4;21,3;1,92;vegano,vegetariano,sin_tacc,sin_lactosa;;168917;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Quinoa,_Schnitzel_and_Israeli_Salad.jpg
+polenta;Polenta (cocida);cereales;1 plato;200;70;1,6;14,6;0,4;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+galletitas-agua;Galletitas de agua;cereales;3 unidades;20;420;10;72;10;vegano,vegetariano,sin_lactosa;gluten;;si;
+galletitas-arroz;Galletitas de arroz (sin TACC);cereales;2 unidades;16;380;8;80;3;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+pan-sin-tacc;Pan sin TACC (lactal);cereales;1 rebanada;30;260;3;45;7;vegetariano,sin_tacc;;;si;
+copos-maiz;Copos de maíz;cereales;1 taza;30;375;7;84;1;vegano,vegetariano,sin_lactosa;gluten;;si;
+tapa-tarta;Tapa de tarta;cereales;1 tapa;180;330;7;50;11;vegetariano;gluten;;si;https://commons.wikimedia.org/wiki/File:Flaky_Vegan_Pie_Crust_(4277580052).jpg
+tapa-empanada;Tapa de empanada;cereales;1 tapa;45;330;7;50;11;vegetariano;gluten;;si;
+pan-rallado;Pan rallado;cereales;1 cucharada sopera;10;375;12;72;4;vegano,vegetariano,sin_lactosa;gluten;;si;https://commons.wikimedia.org/wiki/File:Breadcrumb.jpg
+nioquis;Ñoquis de papa (cocidos);cereales;1 plato;200;130;3;27;0,6;vegetariano;gluten;;si;https://commons.wikimedia.org/wiki/File:Gnocchi_di_ricotta_burro_e_salvia.jpg
+pan-hamburguesa;Pan de hamburguesa;cereales;1 unidad;50;270;9;49;4;vegetariano;gluten;;si;
+granola;Granola;cereales;3 cucharadas soperas;30;430;9;65;15;vegetariano;gluten,frutos_secos;;si;https://commons.wikimedia.org/wiki/File:Granola_b.JPG
+barra-cereal;Barra de cereal;cereales;1 barra;25;400;6;70;11;vegetariano;gluten;;si;
+lentejas-cocidas;Lentejas (cocidas);legumbres;1 taza;200;116;9,02;20,13;0,38;vegano,vegetariano,sin_tacc,sin_lactosa;;172421;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Cooked_Lentils_with_Caramelized_Onions.jpg
+garbanzos-cocidos;Garbanzos (cocidos);legumbres;1 taza;165;164;8,86;27,42;2,59;vegano,vegetariano,sin_tacc,sin_lactosa;;173757;;https://commons.wikimedia.org/wiki/File:Chickpeas_-_The_Coconut_Island_2025-10-05.jpg
+porotos-negros;Porotos negros (cocidos);legumbres;1 taza;170;132;8,86;23,71;0,54;vegano,vegetariano,sin_tacc,sin_lactosa;;173735;;
+porotos-pintos;Porotos pintos (cocidos);legumbres;1 taza;170;143;9,01;26,22;0,65;vegano,vegetariano,sin_tacc,sin_lactosa;;175200;;
+tofu;Tofu firme;legumbres;1 porción;100;144;17,27;2,78;8,72;vegano,vegetariano,sin_tacc,sin_lactosa;soja;172475;;https://commons.wikimedia.org/wiki/File:Milk_tofu.JPG
+hamburguesa-lentejas;Hamburguesa de lentejas;legumbres;1 hamburguesa;100;150;8;20;4;vegano,vegetariano,sin_lactosa;gluten;;si;
+milanesa-soja;Milanesa de soja;legumbres;1 milanesa;100;180;12;18;6;vegetariano;gluten,soja;;si;
+zapallito;Zapallito (zucchini);verduras;1 unidad mediana;200;17;1,21;3,11;0,32;vegano,vegetariano,sin_tacc,sin_lactosa;;169291;;https://commons.wikimedia.org/wiki/File:Calabac%C3%ADn,_M%C3%BAnich,_Alemania,_2013-03-30,_DD_01.JPG
+zapallo;Zapallo (calabaza);verduras;1 taza en cubos;140;26;1;6,5;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;168448;;https://commons.wikimedia.org/wiki/File:Cucurbita_2011_G1.jpg
+berenjena;Berenjena;verduras;1 unidad chica;200;25;0,98;5,88;0,18;vegano,vegetariano,sin_tacc,sin_lactosa;;169228;;https://commons.wikimedia.org/wiki/File:Solanum_melongena_24_08_2012_(1).JPG
+brocoli;Brócoli;verduras;1 taza;90;34;2,82;6,64;0,37;vegano,vegetariano,sin_tacc,sin_lactosa;;170379;;
+coliflor;Coliflor;verduras;1 taza;100;25;1,92;4,97;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;169986;;https://commons.wikimedia.org/wiki/File:Brassica_oleracea_var._botrytis_(Coliflor).jpg
+repollo;Repollo;verduras;1 taza;90;25;1,28;5,8;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;169975;;
+remolacha;Remolacha;verduras;1 unidad mediana;80;43;1,61;9,56;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;169145;;https://commons.wikimedia.org/wiki/File:Beetroots_in_a_basket.jpg
+pepino;Pepino;verduras;1 unidad mediana;200;15;0,65;3,63;0,11;vegano,vegetariano,sin_tacc,sin_lactosa;;168409;;https://commons.wikimedia.org/wiki/File:Cucumber_in_jaffna.JPG
+morron-rojo;Morrón rojo;verduras;1 unidad mediana;120;26;0,99;6,03;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;170108;;https://commons.wikimedia.org/wiki/File:Baby_Bell_pepper_Capsicum_annuum_3.jpg
+morron-verde;Morrón verde;verduras;1 unidad mediana;120;20;0,86;4,64;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;170427;;https://commons.wikimedia.org/wiki/File:Pepper_No._30.jpg
+ajo;Ajo;verduras;1 diente;3;149;6,36;33,06;0,5;vegano,vegetariano,sin_tacc,sin_lactosa;;169230;;https://commons.wikimedia.org/wiki/File:Garlic_bulbs_and_cloves.jpg
+zanahoria;Zanahoria;verduras;1 unidad mediana;70;41;0,93;9,58;0,24;vegano,vegetariano,sin_tacc,sin_lactosa;;170393;;https://commons.wikimedia.org/wiki/File:Carrots_of_many_colors.jpg
+cebolla;Cebolla;verduras;1 unidad mediana;110;40;1,1;9,34;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;170000;;https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg
+lechuga;Lechuga;verduras;1 plato de hojas;50;17;1,23;3,29;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;169247;;https://commons.wikimedia.org/wiki/File:Lactuca_sativa_'Ashbrook'.jpg
+espinaca;Espinaca;verduras;1 taza;30;23;2,86;3,63;0,39;vegano,vegetariano,sin_tacc,sin_lactosa;;168462;;https://commons.wikimedia.org/wiki/File:Spinacia_oleracea_Spinazie_bloeiend.jpg
+acelga;Acelga;verduras;1 taza;40;19;1,8;3,74;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;169991;;https://commons.wikimedia.org/wiki/File:Bl%C3%A4tter_vom_Roten_Mangold_(Chard).jpg
+chauchas;Chauchas;verduras;1 taza;110;31;1,83;6,97;0,22;vegano,vegetariano,sin_tacc,sin_lactosa;;169961;;https://commons.wikimedia.org/wiki/File:Four_Different_Varieties_of_Green_Beans_(Phaseolus_vulgaris).jpg
+arvejas;Arvejas (frescas);verduras;1/2 taza;80;81;5,42;14,45;0,4;vegano,vegetariano,sin_tacc,sin_lactosa;;170419;;https://commons.wikimedia.org/wiki/File:India_-_Varanasi_green_peas_-_2714.jpg
+champinones;Champiñones;verduras;1 taza;70;22;3,09;3,26;0,34;vegano,vegetariano,sin_tacc,sin_lactosa;;169251;;
+apio;Apio;verduras;1 tallo;40;14;0,69;2,97;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;169988;;
+puerro;Puerro;verduras;1 unidad;90;61;1,5;14,15;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;169246;;
+rucula;Rúcula;verduras;1 taza;20;25;2,58;3,65;0,66;vegano,vegetariano,sin_tacc,sin_lactosa;;169387;;https://commons.wikimedia.org/wiki/File:Eruca_sativa_1_IP0206101.jpg
+tomate;Tomate;verduras;1 unidad mediana;120;18;0,88;3,89;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;170457;;
+tomate-triturado;Tomate triturado (envasado);verduras;1/2 taza;120;24;1,3;4,5;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+papa;Papa;verduras;1 unidad mediana;150;77;2,05;17,49;0,09;vegano,vegetariano,sin_tacc,sin_lactosa;;170026;;
+batata;Batata;verduras;1 unidad mediana;130;86;1,57;20,12;0,05;vegano,vegetariano,sin_tacc,sin_lactosa;;168482;;
+choclo;Choclo (maíz dulce);verduras;1 espiga mediana;100;86;3,27;18,7;1,35;vegano,vegetariano,sin_tacc,sin_lactosa;;169998;;https://commons.wikimedia.org/wiki/File:Corn_on_the_cob_(sweet_corn).jpg
+banana;Banana;frutas;1 unidad mediana;120;89;1,09;22,84;0,33;vegano,vegetariano,sin_tacc,sin_lactosa;;173944;;https://commons.wikimedia.org/wiki/File:Cavendish_banana_from_Maracaibo.jpg
+manzana;Manzana;frutas;1 unidad mediana;180;52;0,26;13,81;0,17;vegano,vegetariano,sin_tacc,sin_lactosa;;171688;;https://commons.wikimedia.org/wiki/File:Red_Apple.jpg
+naranja;Naranja;frutas;1 unidad mediana;150;47;0,94;11,75;0,12;vegano,vegetariano,sin_tacc,sin_lactosa;;169097;;https://commons.wikimedia.org/wiki/File:Oranges_-_whole-halved-segment.jpg
+mandarina;Mandarina;frutas;1 unidad;90;53;0,81;13,34;0,31;vegano,vegetariano,sin_tacc,sin_lactosa;;169105;;https://commons.wikimedia.org/wiki/File:Mandarin_Oranges_(Citrus_Reticulata).jpg
+pera;Pera;frutas;1 unidad mediana;180;57;0,36;15,23;0,14;vegano,vegetariano,sin_tacc,sin_lactosa;;169118;;https://commons.wikimedia.org/wiki/File:Four_pears.jpg
+durazno;Durazno;frutas;1 unidad mediana;150;39;0,91;9,54;0,25;vegano,vegetariano,sin_tacc,sin_lactosa;;169928;;https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg
+frutillas;Frutillas;frutas;1 taza;150;32;0,67;7,68;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;167762;;https://commons.wikimedia.org/wiki/File:Garden_strawberry_(Fragaria_%C3%97_ananassa)_halved.jpg
+uvas;Uvas;frutas;1 racimo chico;120;67;0,63;17,15;0,35;vegano,vegetariano,sin_tacc,sin_lactosa;;174682;;https://commons.wikimedia.org/wiki/File:Grapes,_Dry_Creek_Valley-7705.jpg
+sandia;Sandía;frutas;1 taza en cubos;150;30;0,61;7,55;0,15;vegano,vegetariano,sin_tacc,sin_lactosa;;167765;;https://commons.wikimedia.org/wiki/File:Citrullus_lanatus_03.JPG
+limon;Limón;frutas;1 unidad;60;29;1,1;9,32;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;167746;;https://commons.wikimedia.org/wiki/File:Lemon.jpg
+kiwi;Kiwi;frutas;1 unidad;70;61;1,14;14,66;0,52;vegano,vegetariano,sin_tacc,sin_lactosa;;168153;;https://commons.wikimedia.org/wiki/File:Kiwi_(Actinidia_chinensis)_1_Luc_Viatour.jpg
+anana;Ananá;frutas;1 rodaja;80;50;0,54;13,12;0,12;vegano,vegetariano,sin_tacc,sin_lactosa;;169124;;https://commons.wikimedia.org/wiki/File:AnanasComosusOnPlant.jpg
+melon;Melón;frutas;1 taza en cubos;160;34;0,84;8,16;0,19;vegano,vegetariano,sin_tacc,sin_lactosa;;169092;;https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._cantalupensis_Early_Frame_Prescott_0zz.jpg
+ciruela;Ciruela;frutas;1 unidad;65;46;0,7;11,42;0,28;vegano,vegetariano,sin_tacc,sin_lactosa;;169949;;https://commons.wikimedia.org/wiki/File:Plums.jpg
+palta;Palta;frutas;1/2 unidad;70;160;2;8,53;14,66;vegano,vegetariano,sin_tacc,sin_lactosa;;171705;;https://commons.wikimedia.org/wiki/File:Avocado_Hass_-_single_and_halved.jpg
+pasas-uva;Pasas de uva;frutas;1 cucharada sopera;15;320;3;79;0,5;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;https://commons.wikimedia.org/wiki/File:Raisins_01.jpg
+leche-entera;Leche entera;lacteos;1 taza;240;61;3,15;4,8;3,25;vegetariano,sin_tacc;leche;171265;;
+leche-descremada;Leche descremada;lacteos;1 taza;240;34;3,37;4,96;0,08;vegetariano,sin_tacc;leche;171269;;
+yogur-entero;Yogur natural entero;lacteos;1 pote;190;61;3,47;4,66;3,25;vegetariano,sin_tacc;leche;171284;;
+yogur-descremado;Yogur descremado;lacteos;1 pote;190;40;3,8;5,3;0,2;vegetariano,sin_tacc;leche;;si;
+yogur-griego;Yogur griego descremado;lacteos;1 pote;150;73;9,95;3,94;1,92;vegetariano,sin_tacc;leche;170903;;
+queso-cremoso;Queso cremoso;lacteos;1 feta;30;299;22,17;2,4;22,14;vegetariano,sin_tacc;leche;170845;;https://commons.wikimedia.org/wiki/File:Mozzarella_cheese.jpg
+queso-port-salut;Queso port salut;lacteos;1 feta;30;300;24;0;22;vegetariano,sin_tacc;leche;;si;
+queso-fresco;Queso fresco;lacteos;1 porción;40;200;18;2;13;vegetariano,sin_tacc;leche;;si;
+queso-rallado;Queso rallado;lacteos;1 cucharada sopera;5;392;35,75;3,22;25;vegetariano,sin_tacc;leche;170848;;
+queso-untable;Queso untable;lacteos;1 cucharada sopera;20;350;6,15;5,52;34,44;vegetariano,sin_tacc;leche;173418;;
+ricota;Ricota;lacteos;1/2 taza;120;150;7,54;7,27;10,18;vegetariano,sin_tacc;leche;170851;;
+queso-cottage;Queso cottage;lacteos;1/2 taza;110;98;11,12;3,38;4,3;vegetariano,sin_tacc;leche;172179;;https://commons.wikimedia.org/wiki/File:Cottage_Cheese.jpg
+crema-leche;Crema de leche;lacteos;1 cucharada sopera;15;340;2,84;2,84;36,08;vegetariano,sin_tacc;leche;170859;;
+manteca;Manteca;lacteos;1 cucharadita;5;717;0,85;0,06;81,11;vegetariano,sin_tacc;leche;173410;;
+pollo-pechuga;Pechuga de pollo (cocida);carnes;1 pechuga chica;120;165;31,02;0;3,57;sin_tacc,sin_lactosa;;171477;;https://commons.wikimedia.org/wiki/File:Chicken_breasts-01.jpg
+carne-picada;Carne picada (cocida);carnes;1 porción;100;250;25,93;0;15,41;sin_tacc,sin_lactosa;;174032;;
+nalga;Nalga magra (cocida);carnes;1 bife chico;120;190;36,1;0;4;sin_tacc,sin_lactosa;;170236;;https://commons.wikimedia.org/wiki/File:Grilled_beef_steak_in_Cala_P%C3%AD,_Mallorca,_Spain.jpg
+cerdo-lomo;Solomillo de cerdo (cocido);carnes;1 porción;120;187;30,4;0;6,33;sin_tacc,sin_lactosa;;168313;;
+merluza;Merluza (filet crudo);carnes;1 filet;150;82;17,81;0;0,67;sin_tacc,sin_lactosa;pescado;171955;si;https://commons.wikimedia.org/wiki/File:Hake_fillet.jpg
+salmon;Salmón (cocido);carnes;1 filet;120;206;22,1;0;12,35;sin_tacc,sin_lactosa;pescado;175168;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Salmon_Fillet_with_Green_Chili_and_Garlic.jpg
+atun;Atún al natural (escurrido);carnes;1 lata chica;120;116;25,5;0;0,82;sin_tacc,sin_lactosa;pescado;171986;;
+jamon-cocido;Jamón cocido;carnes;2 fetas;40;110;17;1;4;sin_tacc,sin_lactosa;;;si;
+huevo;Huevo;huevos;1 unidad;50;143;12,56;0,72;9,51;vegetariano,sin_tacc,sin_lactosa;huevo;171287;;https://commons.wikimedia.org/wiki/File:Chicken_Egg_without_Eggshell_5859.jpg
+aceite-oliva;Aceite de oliva;aceites;1 cucharadita;5;884;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171413;;
+aceite-maiz;Aceite de maíz;aceites;1 cucharadita;5;900;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171029;;https://commons.wikimedia.org/wiki/File:Corn_oil_(mais).jpg
+mayonesa;Mayonesa;aceites;1 cucharada sopera;15;680;0,96;0,57;74,85;vegetariano,sin_tacc,sin_lactosa;huevo;171009;;https://commons.wikimedia.org/wiki/File:Mayonnaise_(1).jpg
+almendras;Almendras;frutos_secos;1 puñado;25;579;21,15;21,55;49,93;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170567;;https://commons.wikimedia.org/wiki/File:Almonds_-_in_shell,_shell_cracked_open,_shelled,_blanched.jpg
+nueces;Nueces;frutos_secos;5 mitades;20;654;15,23;13,71;65,21;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170187;;https://commons.wikimedia.org/wiki/File:Juglans_regia_2009_G2.jpg
+mani;Maní (crudo);frutos_secos;1 puñado;30;567;25,8;16,13;49,24;vegano,vegetariano,sin_tacc,sin_lactosa;mani;172430;;https://commons.wikimedia.org/wiki/File:Peanuts_(Arachis_hypogaea)_-_in_shell,_shell_cracked_open,_shelled,_peeled.jpg
+manteca-mani;Manteca de maní;frutos_secos;1 cucharada sopera;16;598;22,21;22,31;51,36;vegano,vegetariano,sin_tacc,sin_lactosa;mani;172470;;
+castanas-caju;Castañas de cajú;frutos_secos;1 puñado;30;553;18,22;30,19;43,85;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170162;;https://commons.wikimedia.org/wiki/File:Anacardium_occidentale_from_Margarita_island.jpg
+semillas-girasol;Semillas de girasol;frutos_secos;1 cucharada sopera;10;584;20,78;20;51,46;vegano,vegetariano,sin_tacc,sin_lactosa;;170562;;https://commons.wikimedia.org/wiki/File:Sunflower_with_seeds_02.jpg
+chia;Semillas de chía;frutos_secos;1 cucharada sopera;12;486;16,54;42,12;30,74;vegano,vegetariano,sin_tacc,sin_lactosa;;170554;;https://commons.wikimedia.org/wiki/File:Semillas_de_Ch%C3%ADa.jpg
+lino;Semillas de lino;frutos_secos;1 cucharada sopera;10;534;18,29;28,88;42,16;vegano,vegetariano,sin_tacc,sin_lactosa;;169414;;https://commons.wikimedia.org/wiki/File:Linum_usitatissimum_qtl1.jpg
+mix-frutos-secos;Mix de frutos secos;frutos_secos;1 puñado;30;610;18;20;52;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos,mani;;si;https://commons.wikimedia.org/wiki/File:Trail_Mix.JPG
+azucar;Azúcar;azucares;1 cucharadita;5;387;0;99,98;0;vegano,vegetariano,sin_tacc,sin_lactosa;;169655;;
+miel;Miel;azucares;1 cucharada sopera;21;304;0,3;82,4;0;vegetariano,sin_tacc,sin_lactosa;;169640;;https://commons.wikimedia.org/wiki/File:Three_French_monofloral_honey_jars.jpg
+chocolate-amargo;Chocolate amargo;azucares;2 cuadraditos;20;598;7,79;45,9;42,63;vegetariano,sin_tacc;;170273;;https://commons.wikimedia.org/wiki/File:2023_Gorzka_czekolada.jpg
+mermelada;Mermelada;azucares;1 cucharada sopera;20;250;0,3;62;0,1;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+dulce-leche;Dulce de leche;azucares;1 cucharada sopera;20;320;6;55;8;vegetariano,sin_tacc;leche;;si;https://commons.wikimedia.org/wiki/File:DulceDeLeche.jpg
+cafe;Café (infusión);bebidas;1 taza;150;1;0,12;0;0,02;vegano,vegetariano,sin_tacc,sin_lactosa;;171890;;https://commons.wikimedia.org/wiki/File:A_small_cup_of_coffee.JPG
+te;Té (infusión);bebidas;1 taza;200;1;0,22;0;0;vegano,vegetariano,sin_tacc,sin_lactosa;;171917;;https://commons.wikimedia.org/wiki/File:Cup_of_black_tea.JPG
+mate-cocido;Mate cocido;bebidas;1 taza;200;0;0;0;0;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;https://commons.wikimedia.org/wiki/File:Green_Mate_(as_tea_European_style).jpg
+jugo-naranja;Jugo de naranja exprimido;bebidas;1 vaso;200;45;0,7;10,4;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;169098;;https://commons.wikimedia.org/wiki/File:Orange_juice_1_edit1.jpg
+leche-soja;Leche de soja;bebidas;1 taza;240;41;3,3;2,5;2;vegano,vegetariano,sin_tacc,sin_lactosa;soja;;si;
+soda;Soda;bebidas;1 vaso;200;0;0;0;0;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+gaseosa-cola;Gaseosa cola;bebidas;1 vaso;200;42;0;10,6;0;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;
+
+receta;id;nombre;momentos;ingredientes
+receta;mate-cocido-tostadas;Mate cocido con tostadas y mermelada;desayuno,merienda;Mate cocido 200 g, Pan francés (miñón) 80 g, Queso untable 40 g, Mermelada 20 g
+receta;tostadas-queso-tomate;Tostadas con queso y tomate;desayuno,merienda;Pan integral (lactal) 60 g, Queso untable 30 g, Tomate 80 g
+receta;yogur-fruta-avena;Yogur con banana y avena;desayuno,merienda,colacion_manana;Yogur natural entero 200 g, Avena arrollada (cruda) 30 g, Banana 120 g
+receta;yogur-frutillas-almendras;Yogur con frutillas y almendras;desayuno,merienda,colacion_manana,colacion_noche;Yogur natural entero 200 g, Almendras 15 g, Frutillas 150 g
+receta;tostadas-palta-huevo;Tostadas con palta y huevo;desayuno,merienda;Pan integral (lactal) 60 g, Palta 70 g, Huevo 50 g
+receta;tostadas-palta-tomate;Tostadas con palta y tomate;desayuno,merienda;Pan francés (miñón) 80 g, Palta 70 g, Tomate 120 g
+receta;avena-soja-banana;Avena con leche de soja y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche de soja 240 g, Banana 120 g
+receta;tostadas-mani-banana;Tostadas con manteca de maní y banana;desayuno,merienda;Pan francés (miñón) 80 g, Manteca de maní 16 g, Banana 120 g
+receta;avena-leche-banana;Avena con leche y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche entera 240 g, Banana 120 g
+receta;licuado-banana-leche;Licuado de banana y leche;desayuno,merienda,colacion_noche;Leche entera 240 g, Banana 120 g, Miel 21 g
+receta;tostadas-jamon-queso;Tostadas de jamón y queso;desayuno,merienda;Pan francés (miñón) 80 g, Jamón cocido 40 g, Queso cremoso 30 g
+receta;huevos-revueltos-tostadas;Huevos revueltos con tostadas;desayuno,merienda;Huevo 100 g, Pan integral (lactal) 60 g, Aceite de oliva 5 g
+receta;ricota-durazno-miel;Ricota con durazno y miel;desayuno,merienda,colacion_manana,colacion_noche;Ricota 120 g, Durazno 150 g, Miel 21 g
+receta;pan-sin-tacc-queso;Pan sin TACC con queso untable;desayuno,merienda;Pan sin TACC (lactal) 60 g, Queso untable 40 g, Tomate 80 g
+receta;manzana-nueces;Manzana con nueces;colacion_manana,merienda,colacion_noche;Manzana 180 g, Nueces 20 g
+receta;galletitas-arroz-queso;Galletitas de arroz con queso;colacion_manana,colacion_noche,merienda;Galletitas de arroz (sin TACC) 32 g, Queso cremoso 40 g
+receta;yogur-descremado-pera;Yogur descremado con pera;colacion_manana,colacion_noche,merienda;Yogur descremado 200 g, Pera 180 g
+receta;banana-manteca-mani;Banana con manteca de maní;colacion_manana,colacion_noche;Banana 120 g, Manteca de maní 16 g
+receta;huevo-duro-tomate;Huevo duro con tomate;colacion_manana,colacion_noche;Huevo 50 g, Tomate 120 g
+receta;mix-frutos-secos-mandarina;Mix de frutos secos con mandarina;colacion_manana,merienda,colacion_noche;Mix de frutos secos 30 g, Mandarina 90 g
+receta;milanesa-pollo-horno-papas;Milanesa de pollo al horno con papas y ensalada;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Pan rallado 20 g, Huevo 50 g, Papa 200 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 10 g
+receta;guiso-lentejas;Guiso de lentejas;almuerzo,cena;Lentejas (cocidas) 200 g, Papa 150 g, Zanahoria 70 g, Cebolla 50 g, Tomate triturado (envasado) 60 g, Aceite de oliva 5 g
+receta;tarta-verduras;Tarta de verdura;almuerzo,cena;Tapa de tarta 90 g, Acelga 100 g, Huevo 100 g, Queso cremoso 40 g, Cebolla 50 g
+receta;arroz-con-pollo;Arroz con pollo;almuerzo,cena;Arroz blanco (cocido) 160 g, Pechuga de pollo (cocida) 120 g, Morrón rojo 60 g, Cebolla 50 g, Arvejas (frescas) 40 g, Aceite de oliva 5 g
+receta;fideos-tuco-carne;Fideos con tuco;almuerzo,cena;Fideos cocidos 140 g, Carne picada (cocida) 100 g, Tomate triturado (envasado) 120 g, Cebolla 50 g, Queso rallado 5 g
+receta;fideos-ricota-zapallito;Fideos con ricota y zapallitos;almuerzo,cena;Fideos cocidos 140 g, Ricota 80 g, Zapallito (zucchini) 100 g, Tomate triturado (envasado) 120 g
+receta;revuelto-zapallitos-papa;Revuelto de zapallitos con papa;almuerzo,cena;Huevo 100 g, Zapallito (zucchini) 150 g, Cebolla 50 g, Papa 150 g, Aceite de oliva 5 g
+receta;pollo-horno-papas-zanahoria;Pollo al horno con papas y zanahoria;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Papa 200 g, Zanahoria 70 g, Cebolla 50 g, Aceite de oliva 10 g
+receta;nalga-pure-batata;Nalga con puré de batata y ensalada;almuerzo,cena;Nalga magra (cocida) 120 g, Batata 175 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 5 g
+receta;tofu-salteado-arroz;Tofu salteado con verduras y arroz integral;almuerzo,cena;Tofu firme 100 g, Arroz integral (cocido) 160 g, Brócoli 90 g, Zanahoria 70 g, Aceite de maíz 5 g
+receta;hamburguesa-lentejas-arroz;Hamburguesas de lentejas con arroz y ensalada;almuerzo,cena;Hamburguesa de lentejas 100 g, Arroz blanco (cocido) 160 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 5 g
+receta;ensalada-atun-papa-huevo;Ensalada de atún, papa y huevo;almuerzo,cena;Atún al natural (escurrido) 120 g, Huevo 50 g, Papa 150 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 5 g
+receta;merluza-horno-papa;Merluza al horno con papas y ensalada;almuerzo,cena;Merluza (filet crudo) 150 g, Papa 200 g, Tomate 120 g, Lechuga 50 g, Limón 15 g, Aceite de oliva 5 g
+receta;salmon-arroz-brocoli;Salmón con arroz y brócoli;almuerzo,cena;Salmón (cocido) 120 g, Arroz blanco (cocido) 160 g, Brócoli 90 g, Limón 15 g, Aceite de oliva 5 g
+receta;sopa-zapallo-queso;Sopa de zapallo con queso;almuerzo,cena;Zapallo (calabaza) 200 g, Papa 100 g, Queso cremoso 60 g, Cebolla 50 g, Aceite de oliva 5 g
+receta;polenta-salsa-queso;Polenta con salsa y queso;almuerzo,cena;Polenta (cocida) 200 g, Tomate triturado (envasado) 120 g, Queso cremoso 60 g, Cebolla 50 g
+receta;garbanzos-espinaca-arroz;Garbanzos con espinaca y arroz;almuerzo,cena;Garbanzos (cocidos) 175 g, Arroz blanco (cocido) 120 g, Espinaca 60 g, Tomate triturado (envasado) 120 g, Cebolla 50 g, Aceite de oliva 5 g
+receta;tortilla-papa-cebolla;Tortilla de papa y cebolla;almuerzo,cena;Huevo 150 g, Papa 200 g, Cebolla 50 g, Aceite de oliva 10 g
+receta;ensalada-pollo-quinoa;Ensalada de pollo y quinoa;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Quinoa (cocida) 175 g, Tomate 120 g, Pepino 100 g, Rúcula 20 g, Palta 70 g, Limón 15 g

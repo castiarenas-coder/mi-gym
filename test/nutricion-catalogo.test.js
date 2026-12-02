@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { cargarCatalogo, etiquetasReceta, VERSION_CATALOGO } from '../server/nutricion/catalogo.js';
+
+const leer = (n) => JSON.parse(fs.readFileSync(new URL(`../server/nutricion/${n}.json`, import.meta.url), 'utf8'));
+const alimentos = leer('alimentos');
+const recetas = leer('recetas');
+const fotos = leer('fotos');
+
+const GRUPOS = ['cereales', 'legumbres', 'verduras', 'frutas', 'lacteos', 'carnes', 'huevos', 'aceites', 'frutos_secos', 'azucares', 'bebidas'];
+const MOMENTOS = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
+const clon = (x) => JSON.parse(JSON.stringify(x));
+
+test('cada alimento valida', () => {
+  const ids = new Set();
+  for (const a of alimentos) {
+    assert.ok(!ids.has(a.id), `id repetido: ${a.id}`);
+    ids.add(a.id);
+    assert.ok(GRUPOS.includes(a.grupo), `${a.id}: grupo ${a.grupo}`);
+    assert.ok(a.porcion.g > 0 && a.paso_g > 0, `${a.id}: porcion/paso`);
+    const { kcal, prot, carb, grasa } = a.por100;
+    const calc = 4 * prot + 4 * carb + 9 * grasa;
+    assert.ok(Math.abs(kcal - calc) <= 0.15 * calc || Math.abs(kcal - calc) <= 20, `${a.id}: kcal ${kcal} vs ${calc}`);
+    assert.ok([1, 2, 3].includes(a.costo), `${a.id}: costo`);
+    if (a.fuente === 'usda') assert.ok(Number.isInteger(a.fdc_id), `${a.id}: fdc_id`);
+    else assert.equal(a.fuente, 'rotulo', `${a.id}: fuente`);
+  }
+});
+
+test('cada componente apunta a un alimento existente y respeta min_g <= g_base <= max_g', () => {
+  const ids = new Set(alimentos.map(a => a.id));
+  for (const r of recetas) {
+    for (const c of r.componentes) {
+      assert.ok(ids.has(c.alimento), `${r.id}: alimento ${c.alimento}`);
+      assert.ok(c.min_g <= c.g_base && c.g_base <= c.max_g, `${r.id}/${c.alimento}: rango`);
+    }
+  }
+});
+
+test('cada momento tiene >= 4 recetas, >= 2 vegetarianas y >= 2 sin_tacc', () => {
+  const { alimentos: mapa } = cargarCatalogo();
+  for (const m of MOMENTOS) {
+    const del = recetas.filter(r => r.momentos.includes(m) && !r.retirado);
+    const tags = del.map(r => etiquetasReceta(r, mapa).tags);
+    assert.ok(del.length >= 4, `${m}: ${del.length} recetas`);
+    assert.ok(tags.filter(t => t.includes('vegetariano')).length >= 2, `${m}: vegetarianas`);
+    assert.ok(tags.filter(t => t.includes('sin_tacc')).length >= 2, `${m}: sin_tacc`);
+  }
+});
+
+test('cada foto referida existe en fotos.json', () => {
+  for (const x of [...alimentos, ...recetas]) {
+    if (x.foto) assert.ok(fotos[x.foto]?.archivo?.startsWith('File:'), `${x.id}: foto ${x.foto}`);
+  }
+});
+
+test('hay entre 100 y 140 alimentos y entre 30 y 40 recetas', () => {
+  assert.ok(alimentos.length >= 100 && alimentos.length <= 140, `alimentos: ${alimentos.length}`);
+  assert.ok(recetas.length >= 30 && recetas.length <= 40, `recetas: ${recetas.length}`);
+});
+
+test('cargarCatalogo devuelve mapas y la version', () => {
+  const c = cargarCatalogo();
+  assert.equal(c.version, VERSION_CATALOGO);
+  assert.equal(c.alimentos.size, alimentos.length);
+  assert.equal(c.recetas.size, recetas.length);
+  assert.equal(c.alimentos.get('arroz-blanco').grupo, 'cereales');
+});
+
+test('etiquetasReceta: tags en interseccion, alergenos y carnes en union, costo maximo', () => {
+  const al = new Map([
+    ['a', { id: 'a', tags: ['vegano', 'vegetariano', 'sin_tacc'], alergenos: [], carne: null, costo: 1 }],
+    ['b', { id: 'b', tags: ['vegetariano', 'sin_tacc'], alergenos: ['leche'], carne: null, costo: 3 }],
+    ['c', { id: 'c', tags: ['sin_tacc'], alergenos: ['huevo'], carne: 'pollo', costo: 2 }],
+  ]);
+  const e = etiquetasReceta({ componentes: [{ alimento: 'a' }, { alimento: 'b' }] }, al);
+  assert.deepEqual(e.tags, ['vegetariano', 'sin_tacc']);
+  assert.deepEqual(e.alergenos, ['leche']);
+  assert.equal(e.costo, 3);
+  assert.deepEqual(e.carnes, []);
+  const f = etiquetasReceta({ componentes: [{ alimento: 'a' }, { alimento: 'b' }, { alimento: 'c' }] }, al);
+  assert.deepEqual(f.tags, ['sin_tacc']);
+  assert.deepEqual(f.alergenos.sort(), ['huevo', 'leche']);
+  assert.deepEqual(f.carnes, ['pollo']);
+});
+
+test('un catalogo invalido lanza error', () => {
+  const base = () => ({ alimentos: clon(alimentos), recetas: clon(recetas), fotos: clon(fotos) });
+  const roto = base();
+  roto.recetas[0].componentes[0].alimento = 'no-existe';
+  assert.throws(() => cargarCatalogo(roto), /no-existe/);
+  const repetido = base();
+  repetido.alimentos[1].id = repetido.alimentos[0].id;
+  assert.throws(() => cargarCatalogo(repetido), /repetido/);
+  const kcal = base();
+  kcal.alimentos[0].por100.kcal = 999;
+  assert.throws(() => cargarCatalogo(kcal), /kcal/);
+  const sinFoto = base();
+  sinFoto.alimentos[0].foto = 'foto-inexistente';
+  assert.throws(() => cargarCatalogo(sinFoto), /foto-inexistente/);
+  const rango = base();
+  rango.recetas[0].componentes[0].min_g = rango.recetas[0].componentes[0].g_base + 1;
+  assert.throws(() => cargarCatalogo(rango), /rango/);
+});
+
+test('los textos del catalogo no usan palabras prohibidas', () => {
+  const texto = JSON.stringify([alimentos, recetas]).toLowerCase();
+  assert.ok(!/\bdieta\b/.test(texto) && !/tratamiento/.test(texto));
+});
+
+test('la planilla de revision sale con BOM, separador ";" y las recetas al final', async () => {
+  const { armarPlanilla } = await import('../scripts/planilla-nutricion.js');
+  const csv = armarPlanilla();
+  assert.equal(csv.charCodeAt(0), 0xFEFF);
+  const lineas = csv.slice(1).split('\r\n');
+  assert.equal(lineas[0], 'id;nombre;grupo;porcion;g;kcal;prot;carb;grasa;tags;alergenos;fdc_id;revisar;foto_commons');
+  assert.ok(lineas.some(l => l.startsWith('arroz-blanco;')));
+  assert.equal(lineas.filter(l => l.startsWith('receta;') && l !== 'receta;id;nombre;momentos;ingredientes').length, recetas.length);
+  assert.ok(lineas.includes('receta;id;nombre;momentos;ingredientes'));
+});
