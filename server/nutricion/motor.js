@@ -8,12 +8,41 @@ const RITMOS = [0, 0.25, 0.5];
 export const ORDEN = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
 // Entrenar: posición del hueco en el orden de momentos (cuántos momentos quedan antes de él).
 export const HUECO = { manana: 1, mediodia: 2, tarde: 3, noche: 4 };
+// Tablas del spec, para los juegos de comidas estándar de cada cantidad.
 const TABLAS = {
   3: [30, 40, 30],
   4: [25, 35, 15, 25],
   5: [20, 10, 30, 15, 25],
   6: [20, 10, 30, 15, 20, 5],
 };
+const ESTANDAR = {
+  3: 'desayuno,almuerzo,cena',
+  4: 'desayuno,almuerzo,merienda,cena',
+  5: 'desayuno,colacion_manana,almuerzo,merienda,cena',
+  6: ORDEN.join(','),
+};
+// Juegos a medida: pesos por tipo de comida, normalizados sobre las comidas elegidas.
+const PESOS = { desayuno: 25, colacion_manana: 10, almuerzo: 35, merienda: 15, cena: 25, colacion_noche: 5 };
+const PRINCIPALES = ['desayuno', 'almuerzo', 'cena'];
+
+/** Juego de comidas válido: de 3 a 6, sin repetir, conocidas y con al menos 2 de desayuno, almuerzo y cena. */
+export function momentosValidos(momentos) {
+  if (!Array.isArray(momentos) || momentos.length < 3 || momentos.length > 6) return false;
+  if (new Set(momentos).size !== momentos.length || momentos.some(m => !ORDEN.includes(m))) return false;
+  return momentos.filter(m => PRINCIPALES.includes(m)).length >= 2;
+}
+
+// Porcentajes enteros que suman 100: piso de cada parte y los puntos que faltan, de a uno, a las de mayor
+// resto (a igual resto, la primera en el orden del día).
+function enteros(pesos) {
+  const total = pesos.reduce((a, b) => a + b, 0);
+  const crudo = pesos.map(p => (p * 100) / total);
+  const base = crudo.map(Math.floor);
+  const faltan = 100 - base.reduce((a, b) => a + b, 0);
+  const orden = crudo.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; k < faltan; k++) base[orden[k][1]]++;
+  return base;
+}
 
 export const nro = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const pos = v => (nro(v) !== null && v > 0 ? v : null);
@@ -79,14 +108,15 @@ export function objetivos(perfil, peso_kg, np) {
 }
 
 /**
- * Porcentaje de calorías por momento. Entrenando, la comida de antes y la de después del hueco
+ * Porcentaje de calorías por momento. Los juegos estándar usan las tablas del spec; los demás, los pesos
+ * por tipo (PESOS) normalizados y redondeados a enteros que suman 100. Entrenando, la comida de antes y la de después del hueco
  * suman 5 puntos cada una; esos puntos se descuentan en partes iguales del resto (el sobrante,
  * de a un punto, sale de las primeras en el orden del día). Si falta un lado, ese ajuste se omite.
  */
 export function reparto(momentos, entreno) {
   const lista = [...new Set(momentos)].filter(m => ORDEN.includes(m)).sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
   const n = lista.length;
-  const base = TABLAS[n] ?? lista.map((_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0));
+  const base = n && ESTANDAR[n] === lista.join(',') ? TABLAS[n] : n ? enteros(lista.map(m => PESOS[m])) : [];
   const pct = [...base];
   const marca = lista.map(() => null);
 
@@ -102,9 +132,25 @@ export function reparto(momentos, entreno) {
     if (marcadas.length && otras.length) {
       const total = 5 * marcadas.length;
       marcadas.forEach(i => { pct[i] += 5; });
-      const cada = Math.floor(total / otras.length);
-      const resto = total % otras.length;
-      otras.forEach((i, k) => { pct[i] -= cada + (k < resto ? 1 : 0); });
+      // Partes iguales (el sobrante, de a un punto, a las primeras); ninguna comida cede más de la mitad
+      // de su porcentaje: lo que no puede ceder se reparte igual entre las que todavía pueden.
+      const tope = Object.fromEntries(otras.map(i => [i, Math.floor(pct[i] / 2)]));
+      const quita = Object.fromEntries(otras.map(i => [i, 0]));
+      let falta = total;
+      while (falta > 0) {
+        const abiertas = otras.filter(i => quita[i] < tope[i]);
+        if (!abiertas.length) break;
+        const cada = Math.floor(falta / abiertas.length);
+        const resto = falta % abiertas.length;
+        for (const [k, i] of abiertas.entries()) {
+          const q = Math.min(cada + (k < resto ? 1 : 0), tope[i] - quita[i]);
+          quita[i] += q;
+          falta -= q;
+        }
+      }
+      // Si nadie más puede ceder, los puntos que faltan se le quitan a lo sumado por entrenar.
+      for (let k = marcadas.length - 1; falta > 0 && k >= 0; k--) { const q = Math.min(falta, 5); pct[marcadas[k]] -= q; falta -= q; }
+      otras.forEach(i => { pct[i] -= quita[i]; });
     } else {
       marcadas.forEach(i => { marca[i] = null; });
     }

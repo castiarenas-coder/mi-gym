@@ -1,6 +1,6 @@
 // Plan semanal: sorteo, elección de recetas, ajuste del día y armado del plan. Funciones puras, sin base.
 // Importa de motor.js (que a su vez reexporta generarPlan): acá no se usa nada importado al cargar el módulo.
-import { ORDEN, HUECO, AFLOJABLES, lista, bloqueo, faltantes, objetivos, reparto, candidatas, pisoKcal, hashTexto, mulberry32 } from './motor.js';
+import { ORDEN, HUECO, AFLOJABLES, lista, momentosValidos, bloqueo, faltantes, objetivos, reparto, candidatas, pisoKcal, hashTexto, mulberry32 } from './motor.js';
 import {
   TOL_COMIDA, PISO_PROT, MAX_MEDIAS, r1, cumpleKcal, cumple, claveComida, menor,
   escalar, escalarComida, complementos, rangoReceta,
@@ -215,13 +215,15 @@ export function generarPlan({ perfil, peso_kg, np, catalogo, uidPersona, semana,
   const f = faltantes(perfil, peso_kg);
   if (!np || !np.datos) f.push('cuestionario');
   if (f.length) return { faltan: f };
+  if (np.datos.momentos != null && !momentosValidos(np.datos.momentos)) return { faltan: ['momentos'] };
   const obj = objetivos(perfil, peso_kg, np);
   if (!obj) return { faltan: ['perfil'] };
   const d = np.datos;
   const piso = pisoKcal(perfil, peso_kg);
 
-  const pedidos = lista(d.momentos).filter(m => ORDEN.includes(m));
-  const momentos = [...new Set(pedidos.length ? pedidos : MOMENTOS_DEFECTO)].sort((x, y) => ORDEN.indexOf(x) - ORDEN.indexOf(y));
+  // Sin momentos elegidos se usan los de por defecto; un juego elegido inválido no arma plan.
+  const pedidos = d.momentos == null ? MOMENTOS_DEFECTO : d.momentos;
+  const momentos = [...pedidos].sort((x, y) => ORDEN.indexOf(x) - ORDEN.indexOf(y));
   const cands = {};
   const aflojado = new Set();
   const avisos = [];

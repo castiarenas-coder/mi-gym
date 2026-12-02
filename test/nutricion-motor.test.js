@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bmr, tdee } from '../server/calculos.js';
-import { traducirObjetivo, bloqueo, objetivos, faltantes, reparto, candidatas, escalar, porcionTexto, generarPlan } from '../server/nutricion/motor.js';
+import { traducirObjetivo, bloqueo, objetivos, faltantes, reparto, momentosValidos, candidatas, escalar, porcionTexto, generarPlan } from '../server/nutricion/motor.js';
 import { cargarCatalogo, etiquetasReceta } from '../server/nutricion/catalogo.js';
 
 const perfil = { altura_cm: 165, edad: 30, sexo: 'mujer', actividad: 'sedentario' };
@@ -59,7 +59,9 @@ test('reparto sin entrenamiento', () => {
   const r = reparto(['desayuno', 'almuerzo', 'merienda', 'cena'], null);
   assert.deepEqual(r.map(x => x.pct), [25, 35, 15, 25]);
   assert.ok(r.every(x => x.marca === null));
-  assert.deepEqual(reparto(M.slice(0, 3), null).map(x => x.pct), [30, 40, 30]);
+  assert.deepEqual(reparto(['desayuno', 'almuerzo', 'cena'], null).map(x => x.pct), [30, 40, 30]);
+  // desayuno, colación de la mañana y almuerzo no es el juego estándar de 3: va por pesos
+  assert.deepEqual(reparto(M.slice(0, 3), null).map(x => x.pct), [36, 14, 50]);
   assert.deepEqual(reparto(M.slice(0, 5), null).map(x => x.pct), [20, 10, 30, 15, 25]);
   assert.deepEqual(reparto(M, null).map(x => x.pct), [20, 10, 30, 15, 20, 5]);
 });
@@ -85,8 +87,9 @@ test('reparto: sumas, un solo lado y redondeo determinista', () => {
   const r = reparto(['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena'], 'tarde');
   assert.deepEqual(r.map(x => x.pct), [16, 7, 35, 20, 22]);
   // un solo lado (nada despues de la merienda): se omite el ajuste de "despues"
+  // (juego a medida: pesos por tipo 25/35/15 -> 33/47/20; +5 a la merienda, -3/-2 al resto)
   const u = reparto(['desayuno', 'almuerzo', 'merienda'], 'noche');
-  assert.deepEqual(u.map(x => [x.pct, x.marca]), [[27, null], [38, null], [35, 'antes']]);
+  assert.deepEqual(u.map(x => [x.pct, x.marca]), [[30, null], [45, null], [25, 'antes']]);
   // sin entrenamiento valido: sigue sumando 100
   assert.equal(suma(reparto(['desayuno', 'almuerzo'], 'manana')), 100);
 });
@@ -124,6 +127,42 @@ test('faltantes: actividad o sexo desconocidos cuentan como faltantes', () => {
   assert.deepEqual(faltantes({ ...perfil, actividad: 'loco' }, 60), ['actividad']);
   assert.deepEqual(faltantes({ ...perfil, sexo: 'x' }, 60), ['sexo']);
   assert.equal(objetivos({ ...perfil, actividad: 'loco' }, 60, np()), null);
+});
+
+test('reparto: juegos a medida usan pesos por tipo (25/10/35/15/25/5) normalizados', () => {
+  // desayuno, colación de la mañana y almuerzo: 25/10/35 de 70 -> 35,71/14,29/50 -> 36/14/50
+  assert.deepEqual(reparto(['desayuno', 'colacion_manana', 'almuerzo'], null).map(x => x.pct), [36, 14, 50]);
+  // almuerzo, merienda, cena, colación de la noche: 35/15/25/5 de 80 -> 43,75/18,75/31,25/6,25 -> 44/19/31/6
+  assert.deepEqual(reparto(['almuerzo', 'merienda', 'cena', 'colacion_noche'], null).map(x => x.pct), [44, 19, 31, 6]);
+  // desayuno, almuerzo, merienda, cena, colación de la noche: 25/35/15/25/5 de 105
+  const c5 = reparto(['desayuno', 'almuerzo', 'merienda', 'cena', 'colacion_noche'], null);
+  assert.deepEqual(c5.map(x => x.pct), [24, 33, 14, 24, 5]);
+  // con entrenamiento a la tarde: almuerzo antes (+5), merienda después (+5), el resto -10 en partes iguales
+  const t5 = reparto(['desayuno', 'almuerzo', 'merienda', 'cena', 'colacion_noche'], 'tarde');
+  // la colación de la noche (5) cede como máximo la mitad (2); el punto que no cede lo pone el desayuno
+  assert.deepEqual(t5.map(x => [x.pct, x.marca]), [[19, null], [38, 'antes'], [19, 'despues'], [21, null], [3, null]]);
+  // ningún porcentaje queda en cero o negativo
+  for (const l of [['desayuno', 'almuerzo', 'colacion_noche'], ['desayuno', 'colacion_manana', 'cena', 'colacion_noche'], ['almuerzo', 'merienda', 'cena', 'colacion_noche']]) {
+    for (const e of [null, 'manana', 'mediodia', 'tarde', 'noche']) {
+      const r = reparto(l, e);
+      assert.equal(suma(r), 100, `${l} ${e}`);
+      assert.ok(r.every(x => x.pct > 0), `${l} ${e}: ${r.map(x => x.pct)}`);
+    }
+  }
+  for (const e of [null, 'manana', 'mediodia', 'tarde', 'noche']) assert.equal(suma(reparto(['desayuno', 'almuerzo', 'cena', 'colacion_noche'], e)), 100);
+  // los juegos estándar siguen con las tablas del spec
+  assert.deepEqual(reparto(['desayuno', 'almuerzo', 'cena'], null).map(x => x.pct), [30, 40, 30]);
+});
+
+test('momentosValidos: de 3 a 6, sin repetir, conocidos y con 2 de desayuno/almuerzo/cena', () => {
+  assert.equal(momentosValidos(['desayuno', 'almuerzo', 'cena']), true);
+  assert.equal(momentosValidos(['desayuno', 'colacion_manana', 'almuerzo']), true);
+  assert.equal(momentosValidos(['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche']), true);
+  assert.equal(momentosValidos(['colacion_manana', 'almuerzo', 'colacion_noche']), false);
+  assert.equal(momentosValidos(['desayuno', 'almuerzo']), false);
+  assert.equal(momentosValidos(['desayuno', 'almuerzo', 'almuerzo']), false);
+  assert.equal(momentosValidos(['desayuno', 'almuerzo', 'zzz']), false);
+  assert.equal(momentosValidos(null), false);
 });
 
 test('reparto: entrada desordenada, duplicada o desconocida', () => {
@@ -225,6 +264,7 @@ test('escalar: cerca de la meta, en pasos y dentro de min/max', () => {
 
 test('generarPlan: bloqueado y faltan', () => {
   assert.deepEqual(plan(amplio({ embarazo: true })), { bloqueado: { motivo: 'embarazo' } });
+  assert.deepEqual(plan(amplio({ momentos: ['colacion_manana', 'merienda', 'colacion_noche'] })), { faltan: ['momentos'] });
   const f = generarPlan({ perfil: { ...P60, altura_cm: null }, peso_kg: 60, np: amplio(), catalogo, uidPersona: 'u', semana: SEMANA, semilla: 0 });
   assert.deepEqual(f, { faltan: ['altura'] });
 });
@@ -346,8 +386,10 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
     const perfil = { altura_cm: 150 + Math.floor(rnd() * 40), edad: 18 + Math.floor(rnd() * 60), sexo,
       actividad: ['sedentario', 'ligero', 'moderado', 'intenso', 'muy_intenso'][Math.floor(rnd() * 5)] };
     const peso = 45 + Math.floor(rnd() * 70);
+    // Solo juegos válidos: de 3 a 6 comidas y al menos 2 de desayuno, almuerzo y cena.
     let momentos = elegir(MOMS, 0.6);
     while (momentos.length < 3) momentos = [...new Set([...momentos, MOMS[Math.floor(rnd() * 6)]])];
+    while (!momentosValidos(momentos)) momentos = [...new Set([...momentos, ['desayuno', 'almuerzo', 'cena'][Math.floor(rnd() * 3)]])];
     const datos = {
       objetivo: ['bajar_grasa', 'mantener', 'ganar_musculo', 'comer_sano'][Math.floor(rnd() * 4)],
       ritmo: [0.25, 0.5][Math.floor(rnd() * 2)],
@@ -419,9 +461,6 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
     }
   }
   console.log('fuzz', JSON.stringify(stats));
-  // Tope de aproximados (≤ 25 %) sobre los juegos de comidas estándar. Con juegos a medida (por ejemplo,
-  // solo colaciones, o sin almuerzo) el reparto por posición da metas que las recetas no alcanzan dentro
-  // de ±25 % por comida; ese caso queda informado en el informe de la Task 3 y pendiente de decisión.
-  assert.ok(stats.diasEstandar >= 70, `pocos días estándar: ${stats.diasEstandar}`);
-  assert.ok(stats.aproxEstandar <= 0.25 * stats.diasEstandar, `aproximados estándar ${stats.aproxEstandar}/${stats.diasEstandar}`);
+  // Tope de aproximados sobre todos los días del fuzz (los estándar se cuentan aparte solo para el informe).
+  assert.ok(stats.aproximados <= 0.25 * stats.dias, `aproximados ${stats.aproximados}/${stats.dias}`);
 });
