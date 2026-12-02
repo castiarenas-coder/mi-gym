@@ -42,6 +42,12 @@ const BLOQUEO = 'Para tu caso, armá tu alimentación con un/a nutricionista mat
 const siguiente = () => screen.getByRole('button', { name: 'Siguiente' })
 const ultimoPut = (llamadas: ReturnType<typeof api>['llamadas']) => [...llamadas].reverse().find(l => l.metodo === 'PUT' && l.ruta === '/api/nutricion/perfil')!.body as DatosNutri
 
+/** Tilda "Entiendo" y contesta que No a las preguntas de salud que se ven. */
+async function aceptarYNegar() {
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+  for (const g of screen.getAllByRole('group')) await userEvent.click(within(g).getByRole('radio', { name: 'No' }))
+}
+
 async function abrir(paso?: number, op: Op = {}) {
   const r = api({ ...op, datos: { ...(op.datos ?? {}), ...(paso === undefined ? {} : { paso }) } })
   verApp('/nutricion/cuestionario')
@@ -54,13 +60,15 @@ describe('Cuestionario: aviso y bloqueo', () => {
     await abrir()
     expect(screen.getByText(FIJO_AVISO)).toBeInTheDocument()
     expect(siguiente()).toBeDisabled()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await aceptarYNegar()
     expect(siguiente()).toBeEnabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    expect(siguiente()).toBeDisabled()
   })
 
   it('al tildar "Entiendo" guarda aviso_aceptado como fecha ISO', async () => {
     const { llamadas } = await abrir()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await aceptarYNegar()
     await userEvent.click(siguiente())
     await screen.findByRole('heading', { name: 'Objetivo' })
     expect(ultimoPut(llamadas).aviso_aceptado).toMatch(/^\d{4}-\d{2}-\d{2}T/)
@@ -84,6 +92,7 @@ describe('Cuestionario: aviso y bloqueo', () => {
   it('mujer: responde embarazo "Sí" y queda bloqueada', async () => {
     await abrir(undefined, { cuerpo: { ...PERFIL_CUERPO, sexo: 'mujer' } })
     await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await userEvent.click(within(screen.getByRole('group', { name: /diabetes/ })).getByRole('radio', { name: 'No' }))
     const grupo = screen.getByRole('group', { name: /embarazada/ })
     await userEvent.click(within(grupo).getByRole('radio', { name: 'Sí' }))
     await userEvent.click(siguiente())
@@ -92,8 +101,98 @@ describe('Cuestionario: aviso y bloqueo', () => {
 
   it('menor de 18 en el perfil queda bloqueado', async () => {
     await abrir(undefined, { cuerpo: { ...PERFIL_CUERPO, edad: 16 } })
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await aceptarYNegar()
     await userEvent.click(siguiente())
+    expect(await screen.findByText(BLOQUEO)).toBeInTheDocument()
+  })
+})
+
+describe('Cuestionario: preguntas de salud obligatorias', () => {
+  it('sin responder la condición no se puede avanzar aunque esté tildado Entiendo', async () => {
+    await abrir()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    expect(siguiente()).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: 'No' }))
+    expect(siguiente()).toBeEnabled()
+  })
+
+  it('mujer: también hay que responder embarazo', async () => {
+    await abrir(undefined, { cuerpo: { ...PERFIL_CUERPO, sexo: 'mujer' } })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await userEvent.click(within(screen.getByRole('group', { name: /diabetes/ })).getByRole('radio', { name: 'No' }))
+    expect(siguiente()).toBeDisabled()
+    await userEvent.click(within(screen.getByRole('group', { name: /embarazada/ })).getByRole('radio', { name: 'No' }))
+    expect(siguiente()).toBeEnabled()
+  })
+
+  it('sexo desconocido: el embarazo es obligatorio en el paso 2 si elige mujer', async () => {
+    await abrir(2, { cuerpo: { ...PERFIL_CUERPO, sexo: null as unknown as string } })
+    await userEvent.selectOptions(screen.getByLabelText('Sexo'), 'mujer')
+    await userEvent.click(siguiente())
+    expect(await screen.findByRole('alert')).toHaveTextContent(/embarazo/)
+    await userEvent.click(within(screen.getByRole('group', { name: /embarazada/ })).getByRole('radio', { name: 'No' }))
+    await userEvent.click(siguiente())
+    expect(await screen.findByRole('heading', { name: 'Restricciones' })).toBeInTheDocument()
+  })
+})
+
+describe('Cuestionario: agua y errores al armar', () => {
+  it('sin editar el agua no se guarda ninguna sugerencia', async () => {
+    const { llamadas } = await abrir(2)
+    const peso = screen.getByLabelText(/Peso/)
+    await userEvent.clear(peso)
+    await userEvent.type(peso, '60')
+    await userEvent.click(siguiente())
+    await screen.findByRole('heading', { name: 'Restricciones' })
+    expect(ultimoPut(llamadas).agua_ml ?? null).toBeNull()
+  })
+
+  it('en el paso 8 sugiere 35 ml por kg del peso nuevo y lo editado se manda', async () => {
+    const { llamadas } = await abrir(2)
+    const peso = screen.getByLabelText(/Peso/)
+    await userEvent.clear(peso)
+    await userEvent.type(peso, '60')
+    for (const h of ['Restricciones', 'Alimentos que conseguís', 'Comidas por día', 'Tiempo y presupuesto', 'Entrenamiento', 'Agua y resumen']) {
+      await userEvent.click(siguiente())
+      await screen.findByRole('heading', { name: h })
+      if (h === 'Entrenamiento') await userEvent.click(screen.getByRole('button', { name: 'Tarde' }))
+    }
+    const agua = screen.getByLabelText(/Agua/)
+    expect(agua).toHaveValue(2100)
+    await userEvent.clear(agua)
+    expect(agua).toHaveValue(null)
+    await userEvent.type(agua, '2500')
+    await userEvent.click(screen.getByRole('button', { name: 'Armar mi plan' }))
+    await waitFor(() => expect(llamadas.some(l => l.ruta === '/api/nutricion/planes')).toBe(true))
+    expect(ultimoPut(llamadas).agua_ml).toBe(2500)
+  })
+
+  it('la pantalla de bloqueo no ofrece "Armar mi plan"', async () => {
+    await abrir()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Sí' }))
+    await userEvent.click(siguiente())
+    await screen.findByText(BLOQUEO)
+    expect(screen.queryByRole('button', { name: 'Armar mi plan' })).not.toBeInTheDocument()
+  })
+
+  async function armarConError(estado: number, cuerpo: object) {
+    const base = api({ datos: { paso: 8 } })
+    const original = base.fetch.getMockImplementation()!
+    base.fetch.mockImplementation(async (e: RequestInfo | URL, i?: RequestInit) =>
+      String(e).endsWith('/nutricion/planes') ? new Response(JSON.stringify(cuerpo), { status: estado }) : original(e, i))
+    verApp('/nutricion/cuestionario')
+    await screen.findByRole('progressbar', { name: 'Avance' })
+    await userEvent.click(screen.getByRole('button', { name: 'Armar mi plan' }))
+  }
+
+  it('un 400 al armar muestra el mensaje y lo que falta', async () => {
+    await armarConError(400, { error: 'Faltan datos para armar el plan', faltan: ['altura'] })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Faltan datos para armar el plan.*altura/)
+  })
+
+  it('un 409 al armar muestra la pantalla de bloqueo', async () => {
+    await armarConError(409, { error: BLOQUEO, motivo: 'condicion' })
     expect(await screen.findByText(BLOQUEO)).toBeInTheDocument()
   })
 })
@@ -238,7 +337,7 @@ describe('Cuestionario: comidas, tiempo, entrenamiento y resumen', () => {
     await waitFor(() => expect(llamadas.some(l => l.metodo === 'POST' && l.ruta === '/api/nutricion/planes')).toBe(true))
     const post = llamadas.find(l => l.ruta === '/api/nutricion/planes')!
     expect(post.body).toEqual({ semana: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
-    expect(ultimoPut(llamadas)).toMatchObject({ paso: 8, agua_ml: 2730 })
+    expect(ultimoPut(llamadas)).toMatchObject({ paso: 8, agua_ml: null })
     // La pantalla de Nutrición llega en otra tarea: acá basta con que el asistente se haya ido.
     await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Avance' })).not.toBeInTheDocument())
   })
@@ -251,7 +350,7 @@ describe('Cuestionario: lenguaje', () => {
     for (let paso = 0; paso <= 8; paso++) {
       expect(document.body.textContent ?? '').not.toMatch(malas)
       if (paso === 8) break
-      if (paso === 0) await userEvent.click(screen.getByRole('checkbox', { name: 'Entiendo' }))
+      if (paso === 0) await aceptarYNegar()
       if (paso === 1) await userEvent.click(screen.getByRole('button', { name: 'Mantener' }))
       if (paso === 7) await userEvent.click(screen.getByRole('button', { name: 'Tarde' }))
       if (paso === 4) await userEvent.click(screen.getByRole('button', { name: 'Solo lo básico' }))

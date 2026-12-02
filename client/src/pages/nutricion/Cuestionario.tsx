@@ -59,17 +59,20 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
   const [bloqueado, setBloqueado] = useState(!!nutri.bloqueado)
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // El agua sugerida sigue al peso actual hasta que la persona la edita; sin editar se manda null (el motor usa 35 ml por kg).
+  const [aguaEditada, setAguaEditada] = useState(nutri.datos.agua_ml != null)
 
   const cambiar = (parcial: Partial<DatosNutri>) => setDatos(d => ({ ...d, ...parcial }))
   const cambiarCuerpo = (parcial: Partial<Cuerpo>) => setCuerpo(c => ({ ...c, ...parcial }))
 
   const pesoNum = aNumero(cuerpo.peso)
   const aguaSugerida = pesoNum ? Math.round(pesoNum * 35) : null
-  const datosFinales = (): DatosNutri => ({ ...datos, agua_ml: datos.agua_ml ?? aguaSugerida })
+  const datosFinales = (): DatosNutri => ({ ...datos, agua_ml: aguaEditada ? (datos.agua_ml ?? null) : null })
+  const faltaEmbarazo = (p0.sexo === 'mujer' || cuerpo.sexo === 'mujer') && datos.embarazo === undefined
 
   // Pasos con un requisito claro: el botón queda apagado y el aviso explica por qué.
   const puedeAvanzar =
-    paso === 0 ? !!datos.aviso_aceptado
+    paso === 0 ? !!datos.aviso_aceptado && datos.condicion !== undefined && !(p0.sexo === 'mujer' && datos.embarazo === undefined)
     : paso === 4 ? catalogo.some(a => (datos.disponibles ?? []).includes(a.id) && tieneProteina(a))
     : paso === 5 ? momentosValidos(datos.momentos ?? [])
     : true
@@ -80,10 +83,11 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
       if (necesitaRitmo(datos.objetivo) && !datos.ritmo) return 'Elegí un ritmo.'
     }
     if (paso === 2) {
+      if (faltaEmbarazo) return 'Respondé la pregunta sobre embarazo o lactancia.'
       const falta: string[] = []
       const a = aNumero(cuerpo.altura), e = aNumero(cuerpo.edad), w = aNumero(cuerpo.peso)
-      if (a === null || a < 50 || a > 260) falta.push('la altura')
-      if (e === null || e < 1 || e > 120) falta.push('la edad')
+      if (a === null || a < 50 || a > 250) falta.push('la altura')
+      if (e === null || e < 10 || e > 100) falta.push('la edad')
       if (w === null || w < 20 || w > 400) falta.push('el peso')
       if (!cuerpo.sexo) falta.push('el sexo')
       if (!cuerpo.actividad) falta.push('la actividad física')
@@ -179,7 +183,7 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
         {paso === 5 && <Paso5Comidas {...base} />}
         {paso === 6 && <Paso6Tiempo {...base} />}
         {paso === 7 && <Paso7Entreno {...base} />}
-        {paso === 8 && <Paso8Resumen datos={datosFinales()} cambiar={cambiar} cuerpo={cuerpo} catalogo={catalogo} />}
+        {paso === 8 && <Paso8Resumen datos={datos} cambiar={cambiar} aguaSugerida={aguaSugerida} aguaEditada={aguaEditada} editarAgua={v => { setAguaEditada(true); cambiar({ agua_ml: v }) }} cuerpo={cuerpo} catalogo={catalogo} />}
         {error && <p className="aviso aviso--error" role="alert">{error}</p>}
         <div className="nutri-acciones">
           {paso > 0 && <button type="button" className="boton boton--secundario" disabled={ocupado} onClick={() => { setError(null); setPaso(paso - 1) }}>Atrás</button>}
