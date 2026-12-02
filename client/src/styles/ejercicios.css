@@ -67,7 +67,7 @@ select.control { appearance: none; padding-right: 36px; background-image: linear
 .chip--activo { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
 .chip--favoritos:not(.chip--activo) { color: var(--acento-2); }
 .chip--favoritos.chip--activo { background: var(--acento-2); border-color: var(--acento-2); color: var(--acento-texto); }
-.buscador-fijo { position: sticky; top: var(--alto-header); z-index: 5; display: grid; gap: 10px; padding: 8px 0 4px; margin-top: -8px; background: var(--fondo); }
+.buscador-fijo { position: sticky; top: calc(var(--alto-header) + env(safe-area-inset-top)); z-index: 5; display: grid; gap: 10px; padding: 8px 0 4px; margin-top: -8px; background: var(--fondo); }
 @media (min-width: 900px) { .buscador-fijo { top: 0; } }
 .filtros-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .resultado-barra { display: flex; align-items: center; justify-content: space-between; min-height: var(--toque); }
