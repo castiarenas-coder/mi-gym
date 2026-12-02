@@ -99,3 +99,33 @@ test('creditoDe sube a https la licencia de creativecommons.org que viene con ht
   assert.equal(creditoDe('x', ext('CC BY-SA 3.0', 'http://creativecommons.org/licenses/by-sa/3.0'), 'File:X.jpg').licencia_url, 'https://creativecommons.org/licenses/by-sa/3.0');
   assert.equal(creditoDe('x', ext('CC0', 'http://evil.example/'), 'File:X.jpg').licencia_url, null);
 });
+
+test('cambiar el archivo de Commons de un id baja la imagen nueva (la caché depende del archivo)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-fotos-'));
+  const blanco = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#fff' } }).png().toBuffer();
+  const negro = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } }).png().toBuffer();
+  const imagenes = { 'https://x/a.png': blanco, 'https://x/b.png': negro };
+  const bajadas = [];
+  const pedir = async (url, tipo) => {
+    if (tipo === 'json') {
+      const pag = (title, thumburl) => ({ title, imageinfo: [{ thumburl, extmetadata: ext('CC0', 'https://l/') }] });
+      return { query: { pages: { 1: pag('File:A.jpg', 'https://x/a.png'), 2: pag('File:B.jpg', 'https://x/b.png') } } };
+    }
+    bajadas.push(url);
+    return imagenes[url];
+  };
+  const cache = path.join(dir, 'cache');
+  const destino = path.join(dir, 'dist');
+  const color = async () => (await sharp(fs.readFileSync(path.join(destino, 'img', 'pan.webp'))).raw().toBuffer())[0];
+  await importarFotos({ fotos: { pan: { archivo: 'File:A.jpg' } }, destino, cache, pedir, pausa: 0 });
+  assert.ok((await color()) > 200);
+  // Misma foto de nuevo: sale de la caché.
+  await importarFotos({ fotos: { pan: { archivo: 'File:A.jpg' } }, destino, cache, pedir, pausa: 0 });
+  assert.deepEqual(bajadas, ['https://x/a.png']);
+  // Otro archivo para el mismo id: se baja la imagen nueva, no la vieja con créditos nuevos.
+  const r = await importarFotos({ fotos: { pan: { archivo: 'File:B.jpg' } }, destino, cache, pedir, pausa: 0 });
+  assert.deepEqual(bajadas, ['https://x/a.png', 'https://x/b.png']);
+  assert.ok((await color()) < 50);
+  assert.equal(r.creditos[0].original_url, 'https://commons.wikimedia.org/wiki/File:B.jpg');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

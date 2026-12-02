@@ -3,6 +3,7 @@
 //   npm run importar-fotos-alimentos  ->  dist-alimentos/img/<id>.webp + dist-alimentos/creditos.json
 // Solo se aceptan CC0, dominio público, CC BY y CC BY-SA. Si una foto no cumple (o el archivo no existe),
 // el script termina con error y dice qué id hay que reemplazar en fotos.json.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +68,9 @@ export function creditoDe(id, ext, archivo) {
   };
 }
 
+/** Hash corto (8 hex) del nombre del archivo de Commons, para la clave de la caché. */
+export const claveArchivo = (archivo) => createHash('sha1').update(archivo).digest('hex').slice(0, 8);
+
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function pedirReal(url, tipo) {
@@ -111,7 +115,9 @@ export async function importarFotos({ fotos, destino, cache, convertir = true, p
     if (!ii || pagina.missing !== undefined) { fallas.push({ id, archivo, motivo: 'el archivo no existe en Commons' }); continue; }
     const lic = licenciaPermitida(ii.extmetadata);
     if (!lic.ok) { fallas.push({ id, archivo, motivo: `licencia no permitida: ${lic.licencia || 'sin licencia'}` }); continue; }
-    const crudo = path.join(cache, `${id}.img`);
+    // La caché va por id + archivo: si en fotos.json cambia el archivo de un id, se baja la imagen nueva
+    // (si no, quedaría la vieja con los créditos de la nueva).
+    const crudo = path.join(cache, `${id}-${claveArchivo(archivo)}.img`);
     if (!fs.existsSync(crudo)) {
       fs.writeFileSync(crudo, await pedir(ii.thumburl ?? ii.url, 'buf'));
       await dormir(pausa);
