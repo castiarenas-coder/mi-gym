@@ -17,6 +17,8 @@ import { esLoopback } from './puerto.js';
 import { controlDeAcceso, protegerPedidos } from './acceso.js';
 import { crearCuenta } from './routes/cuenta.js';
 import { clasesRouter } from './routes/clases.js';
+import { nutricionRouter } from './routes/nutricion.js';
+import { cargarCatalogo } from './nutricion/catalogo.js';
 import { crearClasesRumbo } from './clases/rumbo.js';
 
 export function leerVersion(raiz) {
@@ -29,7 +31,7 @@ export function direccionesLan(port) {
     .map(i => `http://${i.address}:${port}`);
 }
 
-export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, carrerasDir = null, alImportarCarreras = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers }) {
+export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', ahora = () => new Date(), dbFile = null, backupsDir = null, carrerasDir = null, alImportarCarreras = null, lan = false, port = 0, plataforma = 'escritorio', token = null, direcciones = direccionesLan, actualizacion = null, apagar = null, supabase = null, fetchFn, cliente = null, rutaClave = null, timers, catalogoNutricion = null, creditosArchivo = null }) {
   const comprobarActualizacion = actualizacion ?? crearComprobador({ version });
   const app = express();
   app.disable('x-powered-by');
@@ -70,7 +72,7 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   const progreso = progresoRouter(db, { ahora });
   app.use('/api/personas', personasRouter(db));
   // Todo lo demás es de la persona activa (encabezado X-Persona).
-  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso', '/api/carreras', '/api/clases'], conPersona(db));
+  app.use(['/api/ejercicios', '/api/rutinas', '/api/sesiones', '/api/medidas', '/api/perfil', '/api/progreso', '/api/carreras', '/api/clases', '/api/nutricion'], conPersona(db));
   app.use('/api/ejercicios', sesiones.porEjercicio);
   app.use('/api/ejercicios', ejerciciosRouter(db, { mediaDir }));
   app.use('/api/rutinas', rutinasRouter(db));
@@ -81,6 +83,7 @@ export function createApp({ db, imgDir, mediaDir, clientDir, version = '0.0.0', 
   app.use('/api/carreras', carrerasRouter(db, { carrerasDir, ahora, alImportar }));
   const clasesRumbo = crearClasesRumbo({ db, cliente: cuenta?.cliente ?? null, ahora });
   app.use('/api/clases', clasesRouter(db, { clasesRumbo, cliente: cuenta?.cliente ?? null, ahora, alFinalizar: () => cuenta?.programador.avisar(), fetchFn }));
+  app.use('/api/nutricion', nutricionRouter(db, { catalogo: catalogoNutricion ?? cargarCatalogo(), ahora, alFinalizar: () => cuenta?.programador.avisar(), creditosArchivo }));
   if (backupsDir) app.use('/api/respaldo', respaldoRouter(db, { backupsDir, ahora }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'No existe' }));
 
