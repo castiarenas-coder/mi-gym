@@ -4,6 +4,7 @@ Para probar en la PC y en el celular antes de dar la función por cerrada. Marc�
 
 ## 0. Preparación
 
+- [ ] **Aplicar 0003 en Supabase ANTES de distribuir esta versión.** (La app tolera que falte y sigue sincronizando, pero sin esa migración no hay admin ni clases de Rumbo.)
 - [ ] **Nube (una sola vez).** En el editor SQL de Supabase (proyecto de Rumbo Fit):
   1. Pegá y ejecutá `supabase/migrations/0003_clases.sql` (repo `rumbo-fit-nube`, rama `feat/clases`).
   2. Pegá y ejecutá `test/rls.sql` y confirmá que termina sin errores.
@@ -25,13 +26,13 @@ Para probar en la PC y en el celular antes de dar la función por cerrada. Marc�
 - [ ] Creá una categoría **Pro** con 2 videos (pegando links de YouTube).
 - [ ] Creá una categoría **gratis** con 2 videos.
 - [ ] Los títulos y miniaturas se ven bien; podés reordenar y editar.
-- [ ] En el celular, con la misma cuenta, las dos categorías aparecen después de unos segundos.
+- [ ] En el celular, con la misma cuenta, las dos categorías aparecen al abrir la app de nuevo o, como mucho, a los 10 minutos (caché de las clases de Rumbo).
 
 ## 2. Candado (otra cuenta gratis)
 
 - [ ] Iniciá sesión con una cuenta gratis (PC o celular).
 - [ ] La categoría gratis se abre y los videos se reproducen.
-- [ ] La categoría Pro muestra el candado y no deja reproducir; al tocarla ofrece pasarse a Pro.
+- [ ] La categoría Pro muestra el candado y no deja reproducir; muestra el texto "Disponible con el plan Pro" (no ofrece pasarse a Pro al tocarla).
 - [ ] Esa cuenta no ve el acceso a `/clases/editar`.
 
 ## 3. Clase propia
@@ -43,7 +44,7 @@ Para probar en la PC y en el celular antes de dar la función por cerrada. Marc�
 ## 4. Buscar en YouTube
 
 - [ ] **PC:** "Buscar en YouTube" abre la búsqueda en una pestaña nueva.
-- [ ] **Celular:** abre la app de YouTube (o el navegador si no la tenés).
+- [ ] **Celular (revisión en el dispositivo):** abre la app de YouTube (o el navegador si no la tenés).
 - [ ] Al volver, pegar el link de lo que encontraste agrega la clase.
 
 ## 5. Reproducción e Historial
