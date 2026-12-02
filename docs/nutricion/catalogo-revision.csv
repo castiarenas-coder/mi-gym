@@ -127,16 +127,16 @@ receta;tostadas-palta-tomate;Tostadas con palta y tomate;desayuno,merienda;Pan f
 receta;avena-soja-banana;Avena con leche de soja y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche de soja 240 g, Banana 120 g
 receta;tostadas-mani-banana;Tostadas con manteca de maní y banana;desayuno,merienda;Pan francés (miñón) 80 g, Manteca de maní 16 g, Banana 120 g
 receta;avena-leche-banana;Avena con leche y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche entera 240 g, Banana 120 g
-receta;licuado-banana-leche;Licuado de banana y leche;desayuno,merienda,colacion_noche;Leche entera 240 g, Banana 120 g, Miel 21 g
-receta;tostadas-jamon-queso;Tostadas de jamón y queso;desayuno,merienda;Pan francés (miñón) 80 g, Jamón cocido 40 g, Queso cremoso 30 g
+receta;licuado-banana-leche;Licuado de banana y leche;desayuno,merienda,colacion_noche;Leche entera 240 g, Banana 120 g, Miel 10 g
+receta;tostadas-jamon-queso;Tostadas de jamón y queso;desayuno,merienda,colacion_manana;Pan francés (miñón) 80 g, Jamón cocido 40 g, Queso cremoso 30 g
 receta;huevos-revueltos-tostadas;Huevos revueltos con tostadas;desayuno,merienda;Huevo 100 g, Pan integral (lactal) 60 g, Aceite de oliva 5 g
-receta;ricota-durazno-miel;Ricota con durazno y miel;desayuno,merienda,colacion_manana,colacion_noche;Ricota 120 g, Durazno 150 g, Miel 21 g
+receta;ricota-durazno-miel;Ricota con durazno y miel;desayuno,merienda,colacion_manana,colacion_noche;Ricota 120 g, Durazno 150 g, Miel 10 g
 receta;pan-sin-tacc-queso;Pan sin TACC con queso untable;desayuno,merienda;Pan sin TACC (lactal) 60 g, Queso untable 40 g, Tomate 80 g
 receta;manzana-nueces;Manzana con nueces;colacion_manana,merienda,colacion_noche;Manzana 180 g, Nueces 20 g
-receta;galletitas-arroz-queso;Galletitas de arroz con queso;colacion_manana,colacion_noche,merienda;Galletitas de arroz (sin TACC) 32 g, Queso cremoso 40 g
+receta;galletitas-arroz-queso;Galletitas de arroz con queso;colacion_manana,colacion_noche,merienda,desayuno;Galletitas de arroz (sin TACC) 32 g, Queso cremoso 40 g
 receta;yogur-descremado-pera;Yogur descremado con pera;colacion_manana,colacion_noche,merienda;Yogur descremado 200 g, Pera 180 g
 receta;banana-manteca-mani;Banana con manteca de maní;colacion_manana,colacion_noche;Banana 120 g, Manteca de maní 16 g
-receta;huevo-duro-tomate;Huevo duro con tomate;colacion_manana,colacion_noche;Huevo 50 g, Tomate 120 g
+receta;huevo-duro-tomate;Huevo duro con tomate;colacion_manana,colacion_noche,desayuno,merienda;Huevo 50 g, Tomate 120 g
 receta;mix-frutos-secos-mandarina;Mix de frutos secos con mandarina;colacion_manana,merienda,colacion_noche;Mix de frutos secos 30 g, Mandarina 90 g
 receta;milanesa-pollo-horno-papas;Milanesa de pollo al horno con papas y ensalada;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Pan rallado 20 g, Huevo 50 g, Papa 200 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 10 g
 receta;guiso-lentejas;Guiso de lentejas;almuerzo,cena;Lentejas (cocidas) 200 g, Papa 150 g, Zanahoria 70 g, Cebolla 50 g, Tomate triturado (envasado) 60 g, Aceite de oliva 5 g
@@ -157,3 +157,4 @@ receta;polenta-salsa-queso;Polenta con salsa y queso;almuerzo,cena;Polenta (coci
 receta;garbanzos-espinaca-arroz;Garbanzos con espinaca y arroz;almuerzo,cena;Garbanzos (cocidos) 175 g, Arroz blanco (cocido) 120 g, Espinaca 60 g, Tomate triturado (envasado) 120 g, Cebolla 50 g, Aceite de oliva 5 g
 receta;tortilla-papa-cebolla;Tortilla de papa y cebolla;almuerzo,cena;Huevo 150 g, Papa 200 g, Cebolla 50 g, Aceite de oliva 10 g
 receta;ensalada-pollo-quinoa;Ensalada de pollo y quinoa;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Quinoa (cocida) 175 g, Tomate 120 g, Pepino 100 g, Rúcula 20 g, Palta 70 g, Limón 15 g
+receta;yogur-griego-granola;Yogur griego con granola y frutillas;desayuno,merienda,colacion_manana,colacion_noche;Yogur griego descremado 150 g, Granola 30 g, Frutillas 100 g

@@ -134,3 +134,15 @@ test('el validador rechaza incoherencias de tags y alergenos', () => {
   malo.find(a => a.id === 'pan-frances').tags.push('sin_tacc');
   assert.throws(() => cargarCatalogo({ alimentos: malo, recetas: [], fotos }), /gluten/);
 });
+
+test('complemento: booleano si está, y hay complementos para cada restricción', () => {
+  const malo = clon(alimentos);
+  malo.find(a => a.id === 'huevo').complemento = 'si';
+  assert.throws(() => cargarCatalogo({ alimentos: malo, recetas: [], fotos }), /complemento/);
+  const comp = alimentos.filter(a => a.complemento === true);
+  for (const t of ['vegano', 'vegetariano', 'sin_tacc', 'sin_lactosa']) {
+    const con = comp.filter(a => a.tags.includes(t));
+    assert.ok(con.length >= 3, `${t}: ${con.length} complementos`);
+    assert.ok(con.some(a => a.por100.prot * 4 / a.por100.kcal >= 0.3), `${t}: sin complemento proteico`);
+  }
+});

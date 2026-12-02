@@ -60,6 +60,7 @@ function validar({ alimentos, recetas, fotos }) {
     }
     if (a.carne !== null && !CARNES.includes(a.carne)) err(`${a.id}: carne inválida`);
     if (typeof a.basico !== 'boolean') err(`${a.id}: basico debe ser booleano`);
+    if (a.complemento !== undefined && typeof a.complemento !== 'boolean') err(`${a.id}: complemento debe ser booleano`);
     if (a.fuente === 'usda') {
       if (!Number.isInteger(a.fdc_id)) err(`${a.id}: fuente usda sin fdc_id entero`);
     } else if (a.fuente !== 'rotulo') err(`${a.id}: fuente inválida (${a.fuente})`);

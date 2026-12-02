@@ -124,7 +124,9 @@ const NOMBRE_MOMENTO = {
 const TOL_COMIDA = 0.10;
 const TOL_DIA = 0.05;
 const PISO_PROT = 0.90;
-const BANDA_KCAL = 0.025; // el escalado agrupa el error de kcal en bandas de 2,5 % y desempata por proteína
+const BANDA_KCAL = 0.025; // el escalado agrupa el error de kcal en bandas de 2,5 % (mínimo BANDA_MIN kcal) y desempata por proteína
+const BANDA_MIN = 15;
+const anchoBanda = kcalMeta => Math.max(kcalMeta * BANDA_KCAL, BANDA_MIN);
 const lista = v => (Array.isArray(v) ? v : []);
 
 /** Piso de calorías: 1200 (mujer) o 1500 (hombre), y nunca menos que el bmr. */
@@ -257,6 +259,9 @@ function opcionesRol(receta, rol, catalogo) {
   return { comps, out };
 }
 
+// Opciones de una receta, calculadas una vez: aporte de los `libre` y todas las combinaciones de la
+// grilla (rol × factor), ordenadas por kcal. Cada combinación guarda su número de orden en la grilla
+// (`n`) para desempatar igual que si se recorriera la grilla de punta a punta.
 const cacheOpciones = new WeakMap();
 function opcionesReceta(receta, catalogo) {
   let porCat = cacheOpciones.get(catalogo.alimentos);
@@ -268,51 +273,137 @@ function opcionesReceta(receta, catalogo) {
       const x = aporte(catalogo.alimentos.get(c.alimento), c.g_base);
       kL += x.kcal; pL += x.prot;
     }
-    o = { libre: { kcal: kL, prot: pL }, roles: ROLES_ESCALA.map(r => opcionesRol(receta, r, catalogo)).filter(Boolean) };
+    const roles = ROLES_ESCALA.map(r => opcionesRol(receta, r, catalogo)).filter(Boolean);
+    const combos = [];
+    const idx = roles.map(() => 0);
+    const recorrer = (i, k, p) => {
+      if (i === roles.length) { combos.push({ k, p, idx: [...idx], n: combos.length }); return; }
+      for (let j = 0; j < roles[i].out.length; j++) {
+        idx[i] = j;
+        recorrer(i + 1, k + roles[i].out[j].kcal, p + roles[i].out[j].prot);
+      }
+    };
+    recorrer(0, kL, pL);
+    combos.sort((a, b) => a.k - b.k || a.n - b.n);
+    o = { roles, combos };
     porCat.set(receta, o);
   }
   return o;
 }
 
 /**
- * Escala una receta hacia una meta de kcal y proteína. Recorre la grilla de factores por rol
- * (0,5–2,0, paso 0,1, acotada a min_g..max_g y redondeada a paso_g; `libre` fijo en g_base) y elige
- * la combinación con menor error de kcal, medido en bandas de 2,5 %; dentro de la banda, la de menor
- * falta de proteína (en gramos enteros); después la de menor error exacto de kcal; y a igualdad, la
- * primera de la grilla.
+ * Mejor combinación de la grilla para una meta: la de menor error de kcal medido en bandas de 2,5 %;
+ * dentro de la banda, la de menor falta de proteína (en gramos enteros); después la de menor error
+ * exacto de kcal; y a igualdad, la primera de la grilla. Como las combinaciones están ordenadas por
+ * kcal, solo se recorre la ventana de la mejor banda alrededor de la meta (búsqueda binaria).
  */
-export function escalar(receta, kcalMeta, protMeta, catalogo) {
-  const { libre, roles } = opcionesReceta(receta, catalogo);
+function mejorCombo(o, kcalMeta, protMeta) {
+  const L = o.combos;
   const meta = Math.max(kcalMeta, 1);
-  let mejor = null;
-  const idx = roles.map(() => 0);
-  const evaluar = () => {
-    let k = libre.kcal, p = libre.prot;
-    for (let i = 0; i < roles.length; i++) { const o = roles[i].out[idx[i]]; k += o.kcal; p += o.prot; }
-    const err = Math.abs(k - kcalMeta);
-    const banda = Math.floor(err / meta / BANDA_KCAL);
-    const falta = Math.round(Math.max(0, protMeta - p));
-    if (!mejor || banda < mejor.banda || (banda === mejor.banda && (falta < mejor.falta || (falta === mejor.falta && err < mejor.err)))) {
-      mejor = { banda, falta, err, idx: [...idx] };
-    }
+  const ancho = anchoBanda(meta);
+  const banda = c => Math.floor(Math.abs(c.k - kcalMeta) / ancho);
+  let lo = 0, hi = L.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].k < kcalMeta) lo = m + 1; else hi = m; }
+  let b = Infinity;
+  if (lo < L.length) b = banda(L[lo]);
+  if (lo > 0) b = Math.min(b, banda(L[lo - 1]));
+  let mejor = null, mf = 0, me = 0;
+  const ver = c => {
+    if (banda(c) !== b) return;
+    const err = Math.abs(c.k - kcalMeta);
+    const falta = Math.round(Math.max(0, protMeta - c.p));
+    if (!mejor || falta < mf || (falta === mf && (err < me || (err === me && c.n < mejor.n)))) { mejor = c; mf = falta; me = err; }
   };
-  const recorrer = i => {
-    if (i === roles.length) { evaluar(); return; }
-    for (let j = 0; j < roles[i].out.length; j++) { idx[i] = j; recorrer(i + 1); }
-  };
-  recorrer(0);
+  for (let i = lo - 1; i >= 0 && banda(L[i]) <= b; i--) ver(L[i]);
+  for (let i = lo; i < L.length && banda(L[i]) <= b; i++) ver(L[i]);
+  return mejor;
+}
 
+const itemDe = (a, g, extra) => {
+  const x = aporte(a, g);
+  return { alimento_id: a.id, nombre: a.nombre, g, porcion_texto: porcionTexto(g, a.porcion), kcal: Math.round(x.kcal), prot: r1(x.prot), carb: r1(x.carb), grasa: r1(x.grasa), ...extra };
+};
+
+// Arma los ítems y los totales de una receta con una combinación de la grilla (y un complemento opcional).
+function armar(receta, combo, catalogo, comp) {
+  const { roles } = opcionesReceta(receta, catalogo);
   const gPorComp = new Map();
-  roles.forEach((r, i) => r.comps.forEach((c, k) => gPorComp.set(c, r.out[mejor.idx[i]].gs[k])));
+  roles.forEach((r, i) => r.comps.forEach((c, k) => gPorComp.set(c, r.out[combo.idx[i]].gs[k])));
+  const partes = receta.componentes.map(c => [catalogo.alimentos.get(c.alimento), c.rol === 'libre' ? c.g_base : gPorComp.get(c), {}]);
+  if (comp) partes.push([comp.a, comp.g, { complemento: true }]);
   const tot = { kcal: 0, prot: 0, carb: 0, grasa: 0 };
-  const items = receta.componentes.map(c => {
-    const a = catalogo.alimentos.get(c.alimento);
-    const g = c.rol === 'libre' ? c.g_base : gPorComp.get(c);
+  const items = partes.map(([a, g, extra]) => {
     const x = aporte(a, g);
     tot.kcal += x.kcal; tot.prot += x.prot; tot.carb += x.carb; tot.grasa += x.grasa;
-    return { alimento_id: a.id, nombre: a.nombre, g, porcion_texto: porcionTexto(g, a.porcion), kcal: Math.round(x.kcal), prot: r1(x.prot), carb: r1(x.carb), grasa: r1(x.grasa) };
+    return itemDe(a, g, extra);
   });
   return { items, kcal: Math.round(tot.kcal), prot: r1(tot.prot), carb: r1(tot.carb), grasa: r1(tot.grasa) };
+}
+
+/**
+ * Escala una receta hacia una meta de kcal y proteína. Grilla de factores por rol (0,5–2,0, paso 0,1,
+ * acotada a min_g..max_g y redondeada a paso_g; `libre` fijo en g_base), elegida con `mejorCombo`.
+ */
+export function escalar(receta, kcalMeta, protMeta, catalogo) {
+  return armar(receta, mejorCombo(opcionesReceta(receta, catalogo), kcalMeta, protMeta), catalogo);
+}
+
+const cumpleKcal = (e, kcal) => Math.abs(e.kcal - kcal) <= TOL_COMIDA * kcal;
+const cumple = (e, kcal, prot) => cumpleKcal(e, kcal) && e.prot >= PISO_PROT * prot;
+const MAX_MEDIAS = 6; // un complemento va de ½ a 3 porciones, en medias porciones
+
+// Clave para comparar resultados de una comida: cumple o no, banda de kcal, falta de proteína, error.
+function claveComida(k, p, kcalMeta, protMeta) {
+  const err = Math.abs(k - kcalMeta);
+  const ok = err <= TOL_COMIDA * kcalMeta && p >= PISO_PROT * protMeta ? 0 : 1;
+  // Dentro de ±5 % de kcal manda la proteína; más lejos, la banda de kcal.
+  const banda = err <= TOL_DIA * kcalMeta ? 0 : 1 + Math.floor(err / anchoBanda(Math.max(kcalMeta, 1)));
+  return [ok, banda, Math.round(Math.max(0, protMeta - p)), err];
+}
+const menor = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+
+/**
+ * Complementos posibles para la persona: alimentos con `complemento: true`, no retirados, que cumplen
+ * restricciones, alergias, "no como" y "no me gusta". Se usan los tildados como disponibles; si quedan
+ * menos de 2, se afloja disponibles (como en las candidatas).
+ */
+export function complementos(npDatos, catalogo, { todos = false } = {}) {
+  const d = npDatos || {};
+  const restr = lista(d.restricciones), alerg = lista(d.alergias), noComo = lista(d.no_como), noGusta = lista(d.no_me_gusta);
+  const base = [...catalogo.alimentos.values()].filter(a => a.complemento === true && !a.retirado
+    && restr.every(t => a.tags.includes(t)) && !alerg.some(x => a.alergenos.includes(x))
+    && !noComo.includes(a.carne) && !noGusta.includes(a.id));
+  if (todos || !Array.isArray(d.disponibles)) return base;
+  const disp = base.filter(a => d.disponibles.includes(a.id));
+  return disp.length >= 2 ? disp : base;
+}
+
+/**
+ * Escala la receta y, si no llega a ±10 % de kcal y al 90 % de la proteína, prueba sumarle UN
+ * complemento: recorre los complementos en el orden del catálogo y de ½ a 3 porciones, reescalando la
+ * receta para la meta que queda, y se queda con el mejor según `claveComida` (cuando falta proteína,
+ * ganan los más proteicos). Si ninguno mejora, la receta queda sola.
+ */
+function escalarComida(receta, kcalMeta, protMeta, ctx) {
+  const { catalogo, comps } = ctx;
+  const medias = ctx.medias ?? MAX_MEDIAS;
+  const o = opcionesReceta(receta, catalogo);
+  const sola = mejorCombo(o, kcalMeta, protMeta);
+  let mejor = { clave: claveComida(sola.k, sola.p, kcalMeta, protMeta), combo: sola, comp: null };
+  if (mejor.clave[0] === 0 || !comps.length) return armar(receta, sola, catalogo);
+  const enReceta = new Set(receta.componentes.map(c => c.alimento));
+  for (const a of comps) {
+    if (enReceta.has(a.id)) continue;
+    for (let m = 1; m <= medias; m++) {
+      const g = (m * a.porcion.g) / 2;
+      const x = aporte(a, g);
+      if (x.kcal > kcalMeta) break;
+      const combo = mejorCombo(o, kcalMeta - x.kcal, protMeta - x.prot);
+      const clave = claveComida(combo.k + x.kcal, combo.p + x.prot, kcalMeta, protMeta);
+      if (menor(clave, mejor.clave)) mejor = { clave, combo, comp: { a, g } };
+    }
+  }
+  return armar(receta, mejor.combo, catalogo, mejor.comp);
 }
 
 function sumarDias(iso, n) {
@@ -329,29 +420,38 @@ function barajar(arr, rnd) {
   return a;
 }
 
-const cumpleKcal = (e, kcal) => Math.abs(e.kcal - kcal) <= TOL_COMIDA * kcal;
-
 /**
  * Elige y escala la receta de un momento. El sorteo baraja las candidatas; se descartan la del día
  * anterior (si hay al menos 2) y las ya usadas 2 veces (si no alcanza, se permite una 3.ª con marca
- * `repetida` y, como último recurso, cualquiera). Entre las permitidas, la primera que cumple ±10 %
- * de kcal y el 90 % de proteína; si ninguna, la primera con ±10 %; si no, la de menor error.
+ * `repetida` y, como último recurso, cualquiera). Primero se prueban las que no dejan sin recetas
+ * suficientes a otro momento de la semana (`seguro`) y que no se repiten en el mismo día. Entre las permitidas: la primera que cumple ±10 %
+ * de kcal y el 90 % de proteína sola; si ninguna, la primera que cumple con un complemento; si no, la
+ * mejor según `claveComida`.
  */
-function elegirComida(cands, ayer, usos, meta, rnd, catalogo) {
+function elegirComida(cands, ayer, usos, meta, rnd, ctx, seguro = () => true, hoy = new Set()) {
   const orden = barajar(cands, rnd);
   const sinAyer = cands.length >= 2 ? orden.filter(r => r.id !== ayer) : orden;
   const tandas = [
+    sinAyer.filter(r => (usos.get(r.id) || 0) < 2 && seguro(r) && !hoy.has(r.id)),
+    sinAyer.filter(r => (usos.get(r.id) || 0) < 2 && seguro(r)),
     sinAyer.filter(r => (usos.get(r.id) || 0) < 2),
     sinAyer.filter(r => (usos.get(r.id) || 0) < 3),
     sinAyer,
   ];
   for (const t of tandas) {
     if (!t.length) continue;
-    const escaladas = t.map(r => ({ r, e: escalar(r, meta.kcal, meta.prot, catalogo) }));
-    const enKcal = escaladas.filter(x => cumpleKcal(x.e, meta.kcal));
-    const ok = enKcal.find(x => x.e.prot >= PISO_PROT * meta.prot)
-      ?? (enKcal.length ? enKcal.reduce((a, b) => (b.e.prot > a.e.prot ? b : a)) : null)
-      ?? escaladas.reduce((a, b) => (Math.abs(b.e.kcal - meta.kcal) < Math.abs(a.e.kcal - meta.kcal) ? b : a));
+    const solas = t.map(r => ({ r, e: escalar(r, meta.kcal, meta.prot, ctx.catalogo) }));
+    let ok = solas.find(x => cumple(x.e, meta.kcal, meta.prot));
+    if (!ok) {
+      let mejor = null, mc = null;
+      for (const r of t) {
+        const e = escalarComida(r, meta.kcal, meta.prot, ctx);
+        const c = claveComida(e.kcal, e.prot, meta.kcal, meta.prot);
+        if (!mejor || menor(c, mc)) { mejor = { r, e }; mc = c; }
+        if (c[0] === 0) break;
+      }
+      ok = mejor;
+    }
     return { ...ok, repetida: (usos.get(ok.r.id) || 0) >= 2 };
   }
   return null;
@@ -359,25 +459,24 @@ function elegirComida(cands, ayer, usos, meta, rnd, catalogo) {
 
 const totalDia = comidas => comidas.reduce((t, c) => ({ kcal: t.kcal + c.kcal, prot: t.prot + c.prot, carb: t.carb + c.carb, grasa: t.grasa + c.grasa }), { kcal: 0, prot: 0, carb: 0, grasa: 0 });
 
-/** Rango de kcal que alcanza una receta en la grilla (mínimo y máximo), guardado con sus opciones. */
+/** Rango de kcal que alcanza una receta sola en la grilla (mínimo y máximo). */
 function rangoReceta(receta, catalogo) {
-  const o = opcionesReceta(receta, catalogo);
-  if (!o.rango) o.rango = { min: escalar(receta, 0, 0, catalogo).kcal, max: escalar(receta, 1e7, 0, catalogo).kcal };
-  return o.rango;
+  const { combos } = opcionesReceta(receta, catalogo);
+  return { min: combos[0].k, max: combos[combos.length - 1].k };
 }
 
-/**
- * Corrección del día con las recetas ya elegidas (hasta 4 vueltas). Si el total se va de ±5 %, o queda
- * bajo el piso, la diferencia se reparte entre las comidas según cuánto margen le queda a cada una
- * (hasta su máximo o su mínimo en la grilla). Si falta proteína, se sube la meta de proteína de todas,
- * que pesa dentro de la banda de kcal del escalado.
- */
 const diaFuera = (t, obj, piso) => ({
   kcal: Math.abs(t.kcal - obj.kcal) > TOL_DIA * obj.kcal || t.kcal < piso,
   prot: t.prot < PISO_PROT * obj.prot,
 });
 
-function ajustarDia(elegidas, obj, piso, catalogo) {
+/**
+ * Corrección del día con las recetas ya elegidas (hasta 4 vueltas). Si el total se va de ±5 %, o queda
+ * bajo el piso, la diferencia se reparte entre las comidas según cuánto margen le queda a cada una
+ * (hasta su máximo o su mínimo en la grilla; con complementos posibles, se suma medio objetivo de la
+ * comida de margen). Si falta proteína, se sube la meta de proteína de todas.
+ */
+function ajustarDia(elegidas, obj, piso, ctx) {
   if (!elegidas.length) return;
   let metaK = obj.kcal;
   let fP = 1;
@@ -389,15 +488,31 @@ function ajustarDia(elegidas, obj, piso, catalogo) {
     if (t.kcal < piso) metaK = Math.max(metaK, piso * (1.02 + 0.01 * vuelta));
     const dif = malKcal ? metaK - t.kcal : 0;
     const margen = elegidas.map(x => {
-      const r = rangoReceta(x.r, catalogo);
-      return Math.max(0, dif > 0 ? r.max - x.e.kcal : x.e.kcal - r.min);
+      const r = rangoReceta(x.r, ctx.catalogo);
+      const extra = ctx.comps.length ? x.meta.kcal / 2 : 0;
+      return Math.max(0, dif > 0 ? r.max + extra - x.e.kcal : x.e.kcal - r.min);
     });
     const suma = margen.reduce((a, b) => a + b, 0);
-    if (malProt) fP *= obj.prot / Math.max(t.prot, 1);
-    elegidas.forEach((x, k) => {
-      const kcal = x.e.kcal + (suma > 0 ? (dif * margen[k]) / suma : 0);
-      x.e = escalar(x.r, kcal, x.meta.prot * fP, catalogo);
-    });
+    const metas = elegidas.map((x, k) => x.e.kcal + (suma > 0 ? (dif * margen[k]) / suma : 0));
+    if (malProt) {
+      fP *= obj.prot / Math.max(t.prot, 1);
+      // Falta proteína: las comidas menos proteicas que el día ceden hasta un 15 % de sus kcal (sin bajar
+      // de su mínimo) a las más proteicas, que con el complemento pueden sumar proteína.
+      const dens = obj.prot / obj.kcal;
+      const fuertes = elegidas.map(x => x.e.prot / Math.max(x.e.kcal, 1) >= dens);
+      if (fuertes.some(Boolean) && !fuertes.every(Boolean)) {
+        let libre = 0;
+        elegidas.forEach((x, k) => {
+          if (fuertes[k]) return;
+          const nueva = Math.max(rangoReceta(x.r, ctx.catalogo).min, metas[k] * 0.85);
+          libre += Math.max(0, metas[k] - nueva);
+          metas[k] = Math.min(metas[k], nueva);
+        });
+        const base = elegidas.reduce((a, x, k) => a + (fuertes[k] ? metas[k] : 0), 0);
+        elegidas.forEach((x, k) => { if (fuertes[k]) metas[k] += (libre * metas[k]) / base; });
+      }
+    }
+    elegidas.forEach((x, k) => { x.e = escalarComida(x.r, metas[k], x.meta.prot * fP, ctx); });
   }
 }
 
@@ -407,11 +522,11 @@ function ajustarDia(elegidas, obj, piso, catalogo) {
  * día anterior, menos de 2 usos), toma la que más aporta (más proteína dentro de ±10 % de las kcal de
  * esa comida, o más kcal alcanzables si falta energía). Cada cambio vuelve a ajustar el día.
  */
-function cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, catalogo }) {
+function cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, ctx }) {
   let mal = diaFuera(totalDia(elegidas.map(x => x.e)), obj, piso);
   if (!mal.kcal && !mal.prot) return;
   const porProt = mal.prot;
-  const fuerza = x => (porProt ? x.e.prot / Math.max(x.meta.prot, 1) : rangoReceta(x.r, catalogo).max / Math.max(x.meta.kcal, 1));
+  const fuerza = x => (porProt ? x.e.prot / Math.max(x.meta.prot, 1) : rangoReceta(x.r, ctx.catalogo).max / Math.max(x.meta.kcal, 1));
   const orden = [...elegidas].sort((a, b) => fuerza(a) - fuerza(b));
   for (const x of orden) {
     const m = x.meta.momento;
@@ -419,11 +534,11 @@ function cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, catalog
     let mejor = null;
     for (const r of permitidas) {
       if (porProt) {
-        const e = escalar(r, x.e.kcal, x.meta.prot, catalogo);
+        const e = escalarComida(r, x.e.kcal, x.meta.prot, ctx);
         if (Math.abs(e.kcal - x.e.kcal) <= TOL_COMIDA * x.e.kcal && e.prot > x.e.prot + 1 && (!mejor || e.prot > mejor.e.prot)) mejor = { r, e };
       } else {
-        const cap = rangoReceta(r, catalogo).max;
-        if (cap > rangoReceta(x.r, catalogo).max && (!mejor || cap > mejor.cap)) mejor = { r, cap };
+        const cap = rangoReceta(r, ctx.catalogo).max;
+        if (cap > rangoReceta(x.r, ctx.catalogo).max && (!mejor || cap > mejor.cap)) mejor = { r, cap };
       }
     }
     if (!mejor) continue;
@@ -431,9 +546,9 @@ function cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, catalog
     usos.set(mejor.r.id, (usos.get(mejor.r.id) || 0) + 1);
     ayer[m] = mejor.r.id;
     x.r = mejor.r;
-    x.e = mejor.e ?? escalar(mejor.r, x.e.kcal, x.meta.prot, catalogo);
+    x.e = mejor.e ?? escalarComida(mejor.r, x.e.kcal, x.meta.prot, ctx);
     x.repetida = false;
-    ajustarDia(elegidas, obj, piso, catalogo);
+    ajustarDia(elegidas, obj, piso, ctx);
     mal = diaFuera(totalDia(elegidas.map(y => y.e)), obj, piso);
     if (!mal.kcal && !mal.prot) return;
   }
@@ -443,7 +558,8 @@ function cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, catalog
  * Arma el plan de la semana. Devuelve `{bloqueado}` o `{faltan}` si corresponde. El sorteo usa
  * mulberry32(FNV-1a(uidPersona + semana + semilla)), concatenados como texto, y consume números en
  * orden fijo: día por día, momento por momento. La meta del día es la suma de las metas de sus
- * comidas (= objetivos.kcal: los momentos sin candidatas ceden su parte a los demás).
+ * comidas (= objetivos.kcal: los momentos sin candidatas ceden su parte a los demás). Un día que,
+ * aun así, queda bajo el piso sale `aproximado` y con `tope: true`.
  */
 export function generarPlan({ perfil, peso_kg, np, catalogo, uidPersona, semana, semilla }) {
   const b = bloqueo(perfil, np);
@@ -470,36 +586,60 @@ export function generarPlan({ perfil, peso_kg, np, catalogo, uidPersona, semana,
   const conComida = momentos.filter(m => cands[m].length);
   const entreno = d.entreno && typeof d.entreno === 'object' ? d.entreno : {};
   const diasEntreno = lista(entreno.dias);
+  const ctx = { catalogo, comps: complementos(d, catalogo) };
+  const rescate = { catalogo, comps: complementos(d, catalogo, { todos: true }), medias: 2 * MAX_MEDIAS };
 
   const rnd = mulberry32(hashTexto(`${uidPersona}${semana}${semilla}`));
   const usos = new Map();
   const ayer = {};
   const dias = [];
+  // Cupo: lo que les queda a las recetas de un momento (hasta 2 usos cada una) contra las comidas que
+  // faltan de ese momento en la semana. Una receta es "segura" si usarla no deja ningún momento con
+  // menos cupo que comidas pendientes más una de holgura (la regla del día anterior puede dejar afuera
+  // una receta con cupo), o no lo empeora, si ya faltaba.
+  const HOLGURA = 1;
+  const pend = Object.fromEntries(conComida.map(m => [m, 7]));
+  const cupo = (m, extra) => cands[m].reduce((a, r) => a + Math.max(0, 2 - (usos.get(r.id) || 0) - (r === extra ? 1 : 0)), 0);
+  const sinAgotar = (r, m) => conComida.every(m2 => {
+    const antes = cupo(m2, null) - pend[m2];
+    const despues = cupo(m2, r) - pend[m2] + (m2 === m ? 1 : 0);
+    return despues >= Math.min(HOLGURA, antes);
+  });
   for (let i = 0; i < 7; i++) {
     const entrena = diasEntreno.includes(i) && HUECO[entreno.momento] !== undefined;
     const rep = conComida.length ? reparto(conComida, entrena ? entreno.momento : null) : [];
     const antes = { ...ayer }; // recetas del día anterior, por momento
+    const hoy = new Set();
     let falta = 0; // proteína que las comidas anteriores del día no cubrieron: se suma a la meta de la siguiente
     const elegidas = rep.map(x => {
       const meta = { ...x, kcal: (obj.kcal * x.pct) / 100, prot: Math.max(0, (obj.prot * x.pct) / 100 + falta) };
-      const e = elegirComida(cands[meta.momento], ayer[meta.momento], usos, meta, rnd, catalogo);
+      const e = elegirComida(cands[meta.momento], ayer[meta.momento], usos, meta, rnd, ctx, r => sinAgotar(r, meta.momento), hoy);
+      hoy.add(e.r.id);
+      pend[meta.momento]--;
       usos.set(e.r.id, (usos.get(e.r.id) || 0) + 1);
       ayer[meta.momento] = e.r.id;
       falta = meta.prot - e.e.prot;
       return { meta, ...e };
     });
-    ajustarDia(elegidas, obj, piso, catalogo);
-    cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, catalogo });
+    ajustarDia(elegidas, obj, piso, ctx);
+    cambiarRecetas(elegidas, { cands, usos, ayer, antes, obj, piso, ctx });
+    // Rescate del piso: si el día sigue debajo, se permiten todos los complementos posibles (aunque no
+    // estén tildados) y hasta 6 porciones.
+    if (elegidas.length && totalDia(elegidas.map(x => x.e)).kcal < piso) ajustarDia(elegidas, obj, piso, rescate);
     const comidas = elegidas.map(({ meta, r, e, repetida }) => ({
       momento: meta.momento, receta_id: r.id, nombre: r.nombre, foto: r.foto ?? null,
       items: e.items, kcal: e.kcal, prot: e.prot, carb: e.carb, grasa: e.grasa, marca: meta.marca,
       ...(repetida ? { repetida: true } : {}),
     }));
+    for (const c of comidas) {
+      for (const it of c.items) if (it.complemento && Array.isArray(d.disponibles) && !d.disponibles.includes(it.alimento_id)) aflojado.add('disponibles');
+    }
     const t = totalDia(comidas);
     const kcal = Math.round(t.kcal);
     const prot = r1(t.prot);
-    const aproximado = !comidas.length || Math.abs(kcal - obj.kcal) > TOL_DIA * obj.kcal || prot < PISO_PROT * obj.prot || kcal < piso;
-    dias.push({ fecha: sumarDias(semana, i), entrena, comidas, kcal, prot, carb: r1(t.carb), grasa: r1(t.grasa), aproximado });
+    const tope = comidas.length > 0 && kcal < piso;
+    const aproximado = !comidas.length || Math.abs(kcal - obj.kcal) > TOL_DIA * obj.kcal || prot < PISO_PROT * obj.prot || tope;
+    dias.push({ fecha: sumarDias(semana, i), entrena, comidas, kcal, prot, carb: r1(t.carb), grasa: r1(t.grasa), aproximado, tope });
   }
   return {
     semana, semilla, version_catalogo: catalogo.version, objetivos: obj, dias,

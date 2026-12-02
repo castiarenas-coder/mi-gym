@@ -156,6 +156,10 @@ const amplio = (extra = {}) => ({
 const plan = (npx, o = {}) => generarPlan({ perfil: P60, peso_kg: 60, np: npx, catalogo, uidPersona: 'uid-1', semana: SEMANA, semilla: 0, ...o });
 const pisoDe = (perfil, peso) => Math.max(perfil.sexo === 'hombre' ? 1500 : 1200, bmr({ peso_kg: peso, ...perfil }));
 
+const complementosPosibles = d => [...catalogo.alimentos.values()].filter(a => a.complemento && !a.retirado
+  && (d.restricciones || []).every(t => a.tags.includes(t)) && !(d.alergias || []).some(x => a.alergenos.includes(x))
+  && !(d.no_como || []).includes(a.carne) && !(d.no_me_gusta || []).includes(a.id));
+
 // mulberry32 propio de la prueba, para armar los cuestionarios al azar
 function rngPrueba(a) {
   return () => {
@@ -231,27 +235,52 @@ test('generarPlan: mismo input -> mismo plan; otra semilla -> otro plan', () => 
   assert.ok(a.dias[1].comidas.every(c => c.marca === null));
 });
 
-// Perfiles de 2000 a 2750 kcal. Fuera de ese rango el catálogo no siempre alcanza (ver el informe de la Task 3):
-// con 3 comidas y más de ~2900 kcal las recetas topan en 2x g_base, y al bajar con 2 g/kg de proteína y 5-6 comidas
-// las colaciones no llegan al 90 % de la proteína.
-test('generarPlan: perfil amplio sin días aproximados ni recetas más de 2 veces', () => {
-  const H = { ...P60, sexo: 'hombre', altura_cm: 178 };
-  const perfiles = [[P60, 60], [{ ...H, actividad: 'ligero' }, 75], [H, 80]];
-  const listas = [['desayuno', 'almuerzo', 'merienda', 'cena'], ['desayuno', 'almuerzo', 'cena'], ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena'], ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche']];
-  for (const [perfil, peso] of perfiles) {
-    for (const momentos of listas) {
+// Perfiles amplios de ~1500 a ~3500 kcal, con 3, 4, 5 y 6 comidas (incluye subir con 3 comidas y bajar con 6).
+const PERFILES_AMPLIOS = [
+  ['1500 mantener', { altura_cm: 162, edad: 40, sexo: 'mujer', actividad: 'sedentario' }, 62, 'mantener', 1500],
+  ['2000 mantener', { altura_cm: 165, edad: 30, sexo: 'mujer', actividad: 'moderado' }, 60, 'mantener', 2000],
+  ['2500 mantener', { altura_cm: 178, edad: 30, sexo: 'hombre', actividad: 'ligero' }, 78, 'mantener', 2500],
+  ['3000 mantener', { altura_cm: 180, edad: 30, sexo: 'hombre', actividad: 'intenso' }, 80, 'mantener', 3000],
+  ['3500 subir', { altura_cm: 182, edad: 28, sexo: 'hombre', actividad: 'moderado' }, 90, 'ganar_musculo', 3500],
+  ['mujer bajar', { altura_cm: 165, edad: 30, sexo: 'mujer', actividad: 'moderado' }, 60, 'bajar_grasa', 1500],
+  ['hombre bajar', { altura_cm: 180, edad: 30, sexo: 'hombre', actividad: 'moderado' }, 85, 'bajar_grasa', 2300],
+];
+const LISTAS = [['desayuno', 'almuerzo', 'merienda', 'cena'], ['desayuno', 'almuerzo', 'cena'], ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena'], ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche']];
+
+test('generarPlan: perfiles amplios de 1500 a 3500 kcal sin días aproximados ni recetas más de 2 veces', () => {
+  for (const [nombre, perfil, peso, objetivo, cerca] of PERFILES_AMPLIOS) {
+    for (const momentos of LISTAS) {
       for (const semilla of [0, 1, 2]) {
-        const p = generarPlan({ perfil, peso_kg: peso, np: amplio({ objetivo: perfil.objetivo, momentos }), catalogo, uidPersona: 'uid-amplio', semana: SEMANA, semilla });
+        const p = generarPlan({ perfil, peso_kg: peso, np: amplio({ objetivo, ritmo: 0.5, momentos }), catalogo, uidPersona: 'uid-amplio', semana: SEMANA, semilla });
+        assert.ok(Math.abs(p.objetivos.kcal - cerca) <= 250, `${nombre}: ${p.objetivos.kcal}`);
         const usos = new Map();
         for (const d of p.dias) {
-          assert.equal(d.aproximado, false, `${perfil.sexo} ${momentos.length} s${semilla} ${d.fecha}: ${d.kcal}/${p.objetivos.kcal} prot ${d.prot}/${p.objetivos.prot}`);
+          assert.equal(d.aproximado, false, `${nombre} ${momentos.length}c s${semilla} ${d.fecha}: ${d.kcal}/${p.objetivos.kcal} prot ${d.prot}/${p.objetivos.prot}`);
           for (const c of d.comidas) usos.set(c.receta_id, (usos.get(c.receta_id) || 0) + 1);
         }
-        for (const [id, n] of usos) assert.ok(n <= 2, `${id} usada ${n} veces`);
+        for (const [id, n] of usos) assert.ok(n <= 2, `${nombre}: ${id} usada ${n} veces`);
         assert.deepEqual(p.aflojado, []);
       }
     }
   }
+});
+
+test('generarPlan: los complementos salen marcados, del catálogo y uno por comida como máximo', () => {
+  const [, perfil, peso, objetivo] = PERFILES_AMPLIOS[4];
+  const p = generarPlan({ perfil, peso_kg: peso, np: amplio({ objetivo, ritmo: 0.5, momentos: LISTAS[1] }), catalogo, uidPersona: 'uid-amplio', semana: SEMANA, semilla: 0 });
+  let total = 0;
+  for (const d of p.dias) for (const c of d.comidas) {
+    const extra = c.items.filter(it => it.complemento);
+    assert.ok(extra.length <= 1);
+    for (const it of extra) {
+      total++;
+      const al = catalogo.alimentos.get(it.alimento_id);
+      assert.equal(al.complemento, true);
+      assert.ok(!catalogo.recetas.get(c.receta_id).componentes.some(x => x.alimento === it.alimento_id));
+      assert.equal(it.g % (al.porcion.g / 2), 0, `${al.id} ${it.g}`);
+    }
+  }
+  assert.ok(total > 0, 'subir con 3 comidas necesita complementos');
 });
 
 test('generarPlan: no repite la receta del día anterior en el mismo momento', () => {
@@ -298,7 +327,7 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
   const RESTR = ['vegetariano', 'vegano', 'sin_tacc', 'sin_lactosa'];
   const ALER = ['gluten', 'leche', 'huevo', 'mani', 'frutos_secos', 'pescado', 'mariscos', 'soja'];
   const MOMS = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
-  const stats = { planes: 0, dias: 0, aproximados: 0, topados: 0, planesAflojados: 0, avisos: 0, repetidas: 0 };
+  const stats = { planes: 0, dias: 0, aproximados: 0, topados: 0, planesAflojados: 0, avisos: 0, repetidas: 0, complementos: 0 };
   for (let i = 0; i < 200; i++) {
     const sexo = rnd() < 0.5 ? 'mujer' : 'hombre';
     const perfil = { altura_cm: 150 + Math.floor(rnd() * 40), edad: 18 + Math.floor(rnd() * 60), sexo,
@@ -327,11 +356,10 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
       stats.dias++;
       if (d.aproximado) stats.aproximados++;
       else assert.ok(Math.abs(d.kcal - p.objetivos.kcal) <= 0.05 * p.objetivos.kcal, `caso ${i} ${d.fecha}: ${d.kcal} vs ${p.objetivos.kcal}`);
-      // Piso: siempre que las recetas del día, todas al máximo de la grilla, lo alcancen. Si ni así llegan
-      // (pocas comidas posibles para alguien grande), el día debe quedar marcado aproximado.
-      const tope = d.comidas.reduce((a, c) => a + escalar(catalogo.recetas.get(c.receta_id), 1e7, 0, catalogo).kcal, 0);
-      if (tope >= piso) assert.ok(d.kcal >= piso, `caso ${i} ${d.fecha}: ${d.kcal} < piso ${piso}`);
-      else { assert.ok(d.aproximado); stats.topados++; }
+      // Piso: siempre. Solo puede faltar si la persona no tiene ningún complemento posible; entonces el día
+      // queda aproximado y marcado `tope`.
+      if (d.tope) { assert.ok(d.aproximado && !complementosPosibles(datos).length, `caso ${i} ${d.fecha}: tope con complementos`); stats.topados++; }
+      else if (d.comidas.length) assert.ok(d.kcal >= piso, `caso ${i} ${d.fecha}: ${d.kcal} < piso ${piso}`);
       for (const c of d.comidas) {
         if (c.repetida) stats.repetidas++;
         const r = catalogo.recetas.get(c.receta_id);
@@ -339,9 +367,17 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
         for (const x of datos.restricciones) assert.ok(t.tags.includes(x), `caso ${i}: ${r.id} no es ${x}`);
         for (const x of datos.alergias) assert.ok(!t.alergenos.includes(x), `caso ${i}: ${r.id} tiene ${x}`);
         for (const x of datos.no_como) assert.ok(!t.carnes.includes(x), `caso ${i}: ${r.id} tiene ${x}`);
-        for (const it of c.items) assert.ok(!datos.no_me_gusta.includes(it.alimento_id), `caso ${i}: ${it.alimento_id} no le gusta`);
+        for (const it of c.items) {
+          const al = catalogo.alimentos.get(it.alimento_id);
+          assert.ok(!datos.no_me_gusta.includes(it.alimento_id), `caso ${i}: ${it.alimento_id} no le gusta`);
+          for (const x of datos.restricciones) assert.ok(al.tags.includes(x), `caso ${i}: ${al.id} no es ${x}`);
+          for (const x of datos.alergias) assert.ok(!al.alergenos.includes(x), `caso ${i}: ${al.id} tiene ${x}`);
+          assert.ok(!datos.no_como.includes(al.carne), `caso ${i}: ${al.id} es ${al.carne}`);
+          if (it.complemento) { stats.complementos++; assert.equal(al.complemento, true); }
+        }
       }
     }
   }
   console.log('fuzz', JSON.stringify(stats));
+  assert.ok(stats.aproximados <= 0.25 * stats.dias, `aproximados ${stats.aproximados}/${stats.dias}`);
 });
