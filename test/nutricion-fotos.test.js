@@ -32,7 +32,7 @@ test('creditoDe limpia el HTML del autor y arma el vínculo al original', () => 
   }, 'File:A bowl of rice.jpg');
   assert.deepEqual(c, {
     id: 'arroz-blanco',
-    autor: 'Ana & Co (cocinera)',
+    autor: 'Ana & Co',
     licencia: 'CC BY-SA 4.0',
     licencia_url: 'https://creativecommons.org/licenses/by-sa/4.0',
     original_url: 'https://commons.wikimedia.org/wiki/File:A_bowl_of_rice.jpg',
@@ -68,4 +68,34 @@ test('una corrida con una foto que falla no deja creditos.json', async () => {
   assert.equal(ok.fallas.length, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(destino, 'creditos.json'), 'utf8')).length, 1);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('creditoDe toma solo el autor de los Artist reales con texto de más', () => {
+  const autor = (html) => creditoDe('x', { ...ext('CC0'), Artist: { value: html } }, 'File:X.jpg').autor;
+  const huevos = `<table style="margin: 1.5em auto;" cellspacing="10">
+
+<tbody><tr>
+<td align="center"><span typeof="mw:File"><a href="//commons.wikimedia.org/wiki/File:Flag-globe-2.gif"><img src="https://thumb.wikimedia.org/x.gif" width="80"></a></span>
+<p><b>Kolforn</b> <small>(<a href="//commons.wikimedia.org/wiki/User:Kolforn" title="User:Kolforn">Kolforn</a>)</small><br>
+<i>I'd appreciate if you could mail me <b>(Kolforn@gmail.com)</b> if you want to use this picture out of the Wikimedia project scope.</i>
+</p>
+</td></tr></tbody></table>
+<div class="responsive-license-cc"><div class="rlicense-declaration">This file is licensed under the Creative Commons license.</div></div>`;
+  assert.equal(autor(huevos), 'Kolforn');
+  assert.equal(autor('<a rel="nofollow" href="https://www.flickr.com/people/34128007@N04">Prayitno / Thank you for (12 millions +) view</a> from Los Angeles, USA'), 'Prayitno');
+  assert.equal(autor(`<ul><li>Agency of the United States Department of Agriculture</li>
+<li>Edited Version by: <a href="//commons.wikimedia.org/wiki/User:Arad">Arad</a></li></ul>`), 'Agency of the United States Department of Agriculture');
+});
+
+test('creditoDe quita correos y limita el autor a 80 caracteres en un límite de palabra', () => {
+  const autor = (html) => creditoDe('x', { ...ext('CC0'), Artist: { value: html } }, 'File:X.jpg').autor;
+  assert.doesNotMatch(autor('Ana (ana@correo.com)'), /@/);
+  const largo = autor('Palabra '.repeat(30));
+  assert.ok(largo.length <= 80 && largo.endsWith('…'), largo);
+  assert.doesNotMatch(largo, /Palabr…/);
+});
+
+test('creditoDe sube a https la licencia de creativecommons.org que viene con http', () => {
+  assert.equal(creditoDe('x', ext('CC BY-SA 3.0', 'http://creativecommons.org/licenses/by-sa/3.0'), 'File:X.jpg').licencia_url, 'https://creativecommons.org/licenses/by-sa/3.0');
+  assert.equal(creditoDe('x', ext('CC0', 'http://evil.example/'), 'File:X.jpg').licencia_url, null);
 });

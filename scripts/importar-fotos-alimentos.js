@@ -30,10 +30,30 @@ export function licenciaPermitida(ext) {
 
 const ENTIDADES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
 // Quita etiquetas, decodifica entidades y vuelve a quitar cualquier `<` o `>` que haya quedado: el autor nunca lleva marcado.
-const limpiarHtml = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (e) => ENTIDADES[e])
-  .replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '')
-  .replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
-const soloHttps = (u) => (/^https:\/\//i.test(u) ? u : null);
+// Se toma solo la primera línea (cortes: <br>, </p>, </div>, </li>, </tr>), sin correos, sin el "/ Thank you..." que
+// algunos agregan y con un tope de 80 caracteres.
+export const AUTOR_MAX = 80;
+const compactar = (s) => s.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+const limpiarHtml = (s) => {
+  const texto = s.replace(/\s+/g, ' ')
+    .replace(/<br\s*\/?>|<\/(?:p|div|li|tr|ul|ol|table|h[1-6])>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ').replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (e) => ENTIDADES[e])
+    .replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '');
+  let linea = texto.split('\n').map(compactar).find(Boolean) ?? '';
+  linea = compactar(linea.replace(/[^\s@()]+@[^\s@()]+/g, '').replace(/\(\s*\)/g, ''))
+    .replace(/\s*\/\s*Thank.*$/i, '')
+    .replace(/^(.+?) \(\1\)$/, '$1');
+  if (linea.length > AUTOR_MAX) {
+    const corte = linea.slice(0, AUTOR_MAX - 1);
+    linea = `${corte.slice(0, Math.max(corte.lastIndexOf(' '), 1)).trimEnd()}…`;
+  }
+  return linea;
+};
+// creativecommons.org también sirve por https: las licencias viejas que lo traen con http se suben a https.
+const soloHttps = (u) => {
+  const v = u.replace(/^http:\/\/(creativecommons\.org\/)/i, 'https://$1');
+  return /^https:\/\//i.test(v) ? v : null;
+};
 
 export function creditoDe(id, ext, archivo) {
   const { licencia, url } = licenciaPermitida(ext);
