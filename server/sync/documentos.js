@@ -507,6 +507,7 @@ const MANEJADORES = {
     },
     escribir(db, d) {
       const x = d.datos;
+      if (typeof x.semana !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x.semana) || d.clave.split('|')[1] !== x.semana) throw new Error('semana inválida');
       const pid = personaOReviva(db, x.persona, d);
       if (typeof pid === 'string') return pid;
       db.prepare(`INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado, actualizado)

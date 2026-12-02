@@ -478,3 +478,27 @@ test('un equipo que salteó carreras siendo versión vieja las recibe al migrar 
   assert.equal(n(B, 'SELECT COUNT(*) n FROM carreras'), 1);
   assert.equal(q(B, 'SELECT p.nombre FROM carreras c JOIN personas p ON p.id = c.persona_id')[0].nombre, 'Ana');
 });
+
+test('un equipo que salteó nutrición siendo versión vieja la recibe al migrar a 9', async () => {
+  const [A, remoto] = [nuevaBase(), crearRemotoEnMemoria()];
+  const pid = agregarAna(A);
+  A.prepare(`INSERT INTO nutricion_perfil (persona_id, datos) VALUES (?, '{"paso":2}')`).run(pid);
+  A.prepare(`INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado)
+    VALUES (?, '2026-12-07', 0, 1, '{}', '{"dias":[]}', '2026-12-02T10:00:00.000Z')`).run(pid);
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(remoto.documentos().map(d => d.tipo).filter(t => t.startsWith('nutri')).sort(), ['nutri_perfil', 'nutri_plan']);
+  // B es una 0.5 (base v8) que ya bajó todo e ignoró los tipos desconocidos: su cursor quedó al final del remoto.
+  const B = new DatabaseSync(':memory:');
+  B.exec('PRAGMA foreign_keys = ON');
+  migrar(B, MIGRACIONES.filter(m => m.version <= 8));
+  assert.equal(versionActual(B), 8);
+  const { cursor } = await remoto.bajar(null);
+  B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
+  migrar(B);
+  assert.equal(versionActual(B), 9);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_perfil'), 1);
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_planes'), 1);
+  assert.equal(q(B, 'SELECT p.nombre FROM nutricion_planes c JOIN personas p ON p.id = c.persona_id')[0].nombre, 'Ana');
+});

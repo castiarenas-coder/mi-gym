@@ -945,3 +945,86 @@ test('unificar personas pasa el cuestionario y los planes de nutrición a la con
   assert.equal(filas(db, 'SELECT 1 FROM nutricion_perfil WHERE persona_id = ?', beto).length, 1);
   assert.equal(filas(db, 'SELECT 1 FROM nutricion_planes WHERE persona_id = ?', ana).length, 0);
 });
+
+// ---------- nutrición: alias, unificar y validación ----------
+
+const CONSERVADA = '00000000-0000-4000-8000-000000000000'; // menor que cualquier uid aleatorio
+function conAlias() {
+  const a = conNutricion();
+  const ana = uidPersona(a, 'Ana');
+  const b = base();
+  b.prepare("INSERT INTO personas (uid, nombre, color, creada) VALUES (?, 'Ana', '#fff', 'x')").run(CONSERVADA);
+  registrarAlias(b, ana, CONSERVADA, '2026-06-01T00:00:00.000Z', { nombre: 'Ana', color: '#fff', avatar: '', creada: 'x' });
+  return { a, b, ana };
+}
+
+test('nutri_perfil y nutri_plan de una persona unificada se aplican bajo la conservada con la clave nueva y lápida de la vieja', () => {
+  const { a, b, ana } = conAlias();
+  const perfil = { ...docs(a, 'nutri_perfil')[0], actualizado: '2026-07-01T00:00:00.000Z' };
+  const plan = { ...docs(a, 'nutri_plan').find(d => d.clave.endsWith('12-07')), actualizado: '2026-07-01T00:00:00.000Z' };
+  assert.equal(aplicarDocumento(b, perfil), 'degradado');
+  assert.equal(aplicarDocumento(b, plan), 'degradado');
+  assert.deepEqual(nutriPerfil(b).map(f => f.p), [CONSERVADA]);
+  assert.deepEqual(nutriPlanes(b).map(f => [f.p, f.semana]), [[CONSERVADA, '2026-12-07']]);
+  assert.ok(nutriPlanes(b)[0].actualizado > plan.actualizado, 'se re-estampa');
+  assert.deepEqual(docs(b, 'nutri_plan').map(d => d.clave), [`${CONSERVADA}|2026-12-07`]);
+  const lapidas = filas(b, "SELECT tipo, clave FROM sync_borrados WHERE tipo LIKE 'nutri%' ORDER BY tipo");
+  assert.deepEqual(lapidas, [{ tipo: 'nutri_perfil', clave: ana }, { tipo: 'nutri_plan', clave: `${ana}|2026-12-07` }]);
+});
+
+test('un borrado de nutrición con la clave de la persona unificada se traduce a la conservada', () => {
+  const { a, b, ana } = conAlias();
+  copiarNutri(a, b); // aplicados bajo la conservada
+  const T = '2099-01-01T00:00:00.000Z'; // posterior al re-estampado de lo aplicado bajo la conservada
+  assert.equal(aplicarDocumento(b, { tipo: 'nutri_plan', clave: `${ana}|2026-12-07`, actualizado: T, borrado: true, datos: null }), 'degradado');
+  assert.deepEqual(nutriPlanes(b).map(f => f.semana), ['2026-12-14']);
+  assert.equal(aplicarDocumento(b, { tipo: 'nutri_perfil', clave: ana, actualizado: T, borrado: true, datos: null }), 'degradado');
+  assert.equal(nutriPerfil(b).length, 0);
+  const l = filas(b, "SELECT tipo, clave FROM sync_borrados WHERE tipo LIKE 'nutri%' AND clave LIKE ? ORDER BY tipo", `${CONSERVADA}%`);
+  assert.deepEqual(l, [{ tipo: 'nutri_perfil', clave: CONSERVADA }, { tipo: 'nutri_plan', clave: `${CONSERVADA}|2026-12-07` }]);
+});
+
+function dosPersonasConPlan() {
+  const db = base();
+  db.exec("INSERT INTO personas (nombre, color, creada) VALUES ('Ori', '#fff', 'x'), ('Des', '#fff', 'x')");
+  const [o, d] = ['Ori', 'Des'].map(n => db.prepare('SELECT id FROM personas WHERE nombre = ?').get(n).id);
+  const ins = db.prepare("INSERT INTO nutricion_planes (persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado, actualizado) VALUES (?, '2026-12-07', ?, 1, '{}', ?, 'g', ?)");
+  return { db, o, d, ins };
+}
+
+test('al unificar con un plan de la misma semana en las dos personas gana el más nuevo y queda una fila', () => {
+  for (const [marcaOrigen, marcaDestino, gana] of [['2026-05-02T00:00:00.000Z', '2026-05-01T00:00:00.000Z', 'origen'], ['2026-05-01T00:00:00.000Z', '2026-05-02T00:00:00.000Z', 'destino']]) {
+    const { db, o, d, ins } = dosPersonasConPlan();
+    ins.run(o, 1, '{"de":"origen"}', marcaOrigen);
+    ins.run(d, 2, '{"de":"destino"}', marcaDestino);
+    fusionarPersona(db, o, d);
+    const f = filas(db, 'SELECT persona_id, contenido FROM nutricion_planes');
+    assert.equal(f.length, 1);
+    assert.equal(f[0].persona_id, d);
+    assert.equal(f[0].contenido, `{"de":"${gana}"}`);
+  }
+});
+
+test('el receptor de un alias encola nutri_plan y nutri_perfil en resubir', () => {
+  const { db, o, d, ins } = dosPersonasConPlan();
+  ins.run(o, 1, '{}', '2026-05-02T00:00:00.000Z');
+  db.prepare("INSERT INTO nutricion_perfil (persona_id, datos, actualizado) VALUES (?, '{}', '2026-05-02T00:00:00.000Z')").run(o);
+  const uidD = db.prepare('SELECT uid FROM personas WHERE id = ?').get(d).uid;
+  fusionarPersona(db, o, d, { receptor: true });
+  const cola = JSON.parse(db.prepare("SELECT valor FROM sync_estado WHERE clave = 'resubir'").get().valor);
+  assert.ok(cola.includes(`nutri_plan|${uidD}|2026-12-07`));
+  assert.ok(cola.includes(`nutri_perfil|${uidD}`));
+  assert.equal(filas(db, 'SELECT actualizado FROM nutricion_planes')[0].actualizado, '2026-05-02T00:00:00.000Z', 'conserva su marca');
+});
+
+test('un nutri_plan con semana inválida o distinta de la clave se rechaza', () => {
+  const a = conNutricion();
+  const b = base();
+  copiar(a, b);
+  const d = docs(a, 'nutri_plan')[0];
+  const ana = d.datos.persona;
+  for (const datos of [{ ...d.datos, semana: undefined }, { ...d.datos, semana: 'lunes' }, { ...d.datos, semana: '2030-01-07' }])
+    assert.throws(() => aplicarDocumento(b, { ...d, datos }), /semana/);
+  assert.throws(() => aplicarDocumento(b, { ...d, clave: `${ana}|2030-01-07` }), /semana/);
+  assert.equal(nutriPlanes(b).length, 0);
+});
