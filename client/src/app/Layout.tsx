@@ -36,6 +36,10 @@ export function Layout() {
   useEffect(() => { setMasAbierto(false) }, [pathname])
   useEffect(() => { if (!movil) setMasAbierto(false) }, [movil])
 
+  // "Más" se ve activo cuando la ruta es de una de las secciones que abre la hoja.
+  const rutasDeMas = [...SECCIONES.filter(s => !s.movil).map(s => s.ruta), '/ajustes']
+  const enMas = rutasDeMas.some(r => pathname === r || pathname.startsWith(r + '/'))
+
   const secciones = movil ? SECCIONES.filter(s => s.movil) : SECCIONES
   return (
     <div className="app">
@@ -55,7 +59,7 @@ export function Layout() {
             </NavLink>
           ))}
           {movil && (
-            <button ref={botonMas} type="button" className="nav__item" aria-expanded={masAbierto} aria-haspopup="dialog" onClick={() => setMasAbierto(a => !a)}>
+            <button ref={botonMas} type="button" className="nav__item" aria-current={enMas ? 'page' : undefined} aria-expanded={masAbierto} aria-haspopup="dialog" onClick={() => setMasAbierto(a => !a)}>
               <Ellipsis size={24} aria-hidden />
               <span>Más</span>
             </button>

@@ -79,6 +79,16 @@ describe('Layout: barra del celular y hoja "Más"', () => {
     expect(screen.queryByRole('dialog', { name: 'Más' })).not.toBeInTheDocument()
   })
 
+  it('"Más" queda activo cuando la ruta es de una sección de la hoja y no en las demás', async () => {
+    celular(true)
+    api()
+    const { unmount } = verApp('/rutinas/3')
+    expect(await screen.findByRole('button', { name: 'Más' })).toHaveAttribute('aria-current', 'page')
+    unmount()
+    verApp('/progreso')
+    expect(await screen.findByRole('button', { name: 'Más' })).not.toHaveAttribute('aria-current')
+  })
+
   it('en la PC la barra lateral muestra las 7 y no hay botón Más', async () => {
     celular(false)
     api()
