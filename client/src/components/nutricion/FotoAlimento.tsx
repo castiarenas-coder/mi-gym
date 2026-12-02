@@ -34,7 +34,7 @@ function FotoInterna({ id, grupo, credito, grande = false }: Props) {
   return (
     <figure className="nutri-figura">
       {foto}
-      {credito && !rota && id && <figcaption className="nutri-credito">{`Foto: ${credito.autor}, ${credito.licencia}`}</figcaption>}
+      {credito && !rota && id && <figcaption className="nutri-credito">{`Foto: ${credito.autor}, ${credito.licencia}${credito.nota ? ` · ${credito.nota}` : ''}`}</figcaption>}
     </figure>
   )
 }

@@ -22,7 +22,7 @@ const comida = (momento: ComidaPlan['momento'], extra: Partial<ComidaPlan> = {})
     { alimento_id: 'arroz', nombre: 'Arroz', g: 150, porcion_texto: '1 taza', kcal: 200, prot: 4, carb: 44, grasa: 1 },
     { alimento_id: 'aceite', nombre: 'Aceite de oliva', g: 10, porcion_texto: '1 cucharada', kcal: 90, prot: 0, carb: 0, grasa: 10, complemento: true },
   ],
-  kcal: 500, prot: 30, carb: 60, grasa: 15, marca: false, ...extra,
+  kcal: 500, prot: 30, carb: 60, grasa: 15, marca: null, ...extra,
 })
 const dia = (i: number, extra: Partial<DiaPlan> = {}): DiaPlan => ({
   fecha: fechaDe(i), entrena: false, comidas: [comida('desayuno'), comida('almuerzo')], kcal: 1000, prot: 60, carb: 120, grasa: 30, aproximado: false, ...extra,
@@ -38,7 +38,7 @@ const RECETA: RecetaDetalle = {
   pasos: ['Hervir el arroz.', 'Servir con aceite.'], etiquetas: { tags: [], alergenos: [], costo: 1, carnes: [] },
 }
 const CREDITOS: CreditoFoto[] = [
-  { id: 'f-almuerzo', autor: '<b>Ana</b> Pérez', licencia: 'CC BY 4.0', licencia_url: 'https://creativecommons.org/licenses/by/4.0/', original_url: 'https://commons.wikimedia.org/x' },
+  { id: 'f-almuerzo', autor: '<b>Ana</b> Pérez', licencia: 'CC BY 4.0', licencia_url: 'https://creativecommons.org/licenses/by/4.0/', original_url: 'https://commons.wikimedia.org/x', nota: 'redimensionada' },
   { id: 'f-desayuno', autor: 'Luis', licencia: 'CC0', licencia_url: 'javascript:alert(1)', original_url: 'https://commons.wikimedia.org/y' },
 ]
 
@@ -63,6 +63,36 @@ describe('Nutrición: hoy', () => {
     verApp('/nutricion')
     const empezar = await screen.findByRole('link', { name: 'Empezar' })
     expect(empezar).toHaveAttribute('href', '/nutricion/cuestionario')
+  })
+
+  it('cuestionario a medias (aviso aceptado, faltan cuestionario): ofrece "Empezar" y no pide ningún plan', async () => {
+    const { llamadas } = api({ perfil: perfil({ datos: { aviso_aceptado: '2026-12-01T00:00:00.000Z', condicion: false, paso: 1, momentos: ['desayuno', 'almuerzo', 'cena'] }, objetivos: null, faltan: ['cuestionario'] }) })
+    verApp('/nutricion')
+    expect(await screen.findByRole('link', { name: 'Empezar' })).toHaveAttribute('href', '/nutricion/cuestionario')
+    expect(llamadas.some(l => l.ruta === '/api/nutricion/planes')).toBe(false)
+  })
+
+  it('falta la respuesta de embarazo: la pide, lleva al primer paso y no pide ningún plan', async () => {
+    const { llamadas } = api({ perfil: perfil({ datos: { aviso_aceptado: '2026-12-01T00:00:00.000Z', completo: true, paso: 8 }, objetivos: null, faltan: ['embarazo'] }) })
+    verApp('/nutricion')
+    expect(await screen.findByText(/embarazo o lactancia/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Editar mis respuestas' })).toHaveAttribute('href', '/nutricion/cuestionario?paso=0')
+    expect(llamadas.some(l => l.ruta === '/api/nutricion/planes')).toBe(false)
+  })
+
+  it('las comidas muestran "Antes de entrenar", "Después de entrenar" y "Repetida"', async () => {
+    api({ plan: plan({ dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, { comidas: [comida('almuerzo', { marca: 'antes' }), comida('cena', { marca: 'despues', repetida: true })] })) }) })
+    verApp('/nutricion')
+    expect(within(await screen.findByRole('link', { name: /Plato almuerzo/ })).getByText('Antes de entrenar')).toBeInTheDocument()
+    const cena = screen.getByRole('link', { name: /Plato cena/ })
+    expect(within(cena).getByText('Después de entrenar')).toBeInTheDocument()
+    expect(within(cena).getByText('Repetida')).toBeInTheDocument()
+  })
+
+  it('día aproximado: explica que faltan alimentos y dónde sumarlos', async () => {
+    api({ plan: plan({ dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, { aproximado: true })) }) })
+    verApp('/nutricion')
+    expect(await screen.findByText(/no llegamos a tu meta con los alimentos que marcaste: sumá más alimentos en Editar mis respuestas/)).toBeInTheDocument()
   })
 
   it('bloqueado muestra el texto fijo y no pide ningún plan', async () => {
@@ -147,6 +177,14 @@ describe('Nutrición: semana', () => {
     expect(screen.getByText(AVISO)).toBeInTheDocument()
   })
 
+  it('las comidas de la semana muestran antes/después de entrenar y repetida', async () => {
+    api({ plan: plan({ dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, { comidas: [comida('almuerzo', { marca: 'antes' }), comida('cena', { marca: 'despues', repetida: true })] })) }) })
+    verApp('/nutricion/semana')
+    expect(await screen.findAllByText('Antes de entrenar')).toHaveLength(7)
+    expect(screen.getAllByText('Después de entrenar')).toHaveLength(7)
+    expect(screen.getAllByText('Repetida')).toHaveLength(7)
+  })
+
   it('"Armar otra versión" pide confirmar y recién ahí regenera', async () => {
     const { llamadas } = api()
     verApp('/nutricion/semana')
@@ -182,6 +220,14 @@ describe('Nutrición: comida', () => {
     // el autor es texto, nunca HTML
     expect(await screen.findByText(/<b>Ana<\/b> Pérez, CC BY 4.0/)).toBeInTheDocument()
     expect(document.querySelector('figcaption b')).toBeNull()
+    expect(screen.getByText(/CC BY 4.0 · redimensionada/)).toBeInTheDocument()
+  })
+
+  it('si la porción casera ya son los gramos, no los repite', async () => {
+    api({ plan: plan({ dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, { comidas: [comida('almuerzo', { items: [{ alimento_id: 'nuez', nombre: 'Nueces', g: 50, porcion_texto: '50 g', kcal: 1, prot: 1, carb: 1, grasa: 1 }] })] })) }) })
+    verApp(ruta)
+    expect(await screen.findByText('Nueces')).toBeInTheDocument()
+    expect(screen.getAllByText('50 g')).toHaveLength(1)
   })
 
   it('sin receta en el catálogo (404) se muestra igual, sin pasos', async () => {
@@ -273,6 +319,7 @@ describe('Créditos de fotos', () => {
     expect(https).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
     expect(screen.queryByRole('link', { name: 'CC0' })).toBeNull()
     expect(screen.getByText('CC0')).toBeInTheDocument()
+    expect(screen.getAllByText('· redimensionada')).toHaveLength(1)
   })
 
   it('Ajustes enlaza a Créditos de fotos', async () => {

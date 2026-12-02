@@ -6,7 +6,7 @@ import { BarrasMacros } from '../../components/nutricion/BarrasMacros'
 import { FotoAlimento } from '../../components/nutricion/FotoAlimento'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga, hoyLocal } from '../../lib/formato'
-import { AvisoFijo, BannerDesactualizado, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
+import { AvisoFijo, BannerDesactualizado, ChipsComida, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
 import { MOMENTOS } from './pasos/comun'
 
 export const nombreMomento = (m: ComidaPlan['momento']) => MOMENTOS.find(o => o.valor === m)?.texto ?? m
@@ -19,6 +19,7 @@ function TarjetaComida({ c, semana, fecha }: { c: ComidaPlan; semana: string; fe
       <span className="nutri-comida__texto">
         <span className="nutri-comida__momento">{nombreMomento(c.momento)}</span>
         <strong className="nutri-comida__nombre">{c.nombre}</strong>
+        <ChipsComida c={c} />
         <span className="nutri-comida__items">
           {principales.slice(0, 3).map(i => <span key={i.alimento_id} className="nutri-comida__item"><span>{i.porcion_texto}</span> {i.nombre}</span>)}
         </span>
@@ -40,7 +41,7 @@ function Hoy({ plan, semana, desactualizado }: { plan: PlanNutri; semana: string
         <p className="nutri-meta">{Math.round(dia.kcal)} de {plan.objetivos.kcal} kcal</p>
         <BarrasMacros total={dia} objetivos={plan.objetivos} />
         <p className="nutri-agua"><Droplets size={18} aria-hidden /> Agua: {plan.objetivos.agua_ml} ml</p>
-        {dia.aproximado && <p className="bloque__ayuda">Este día quedó aproximado: no pudimos ajustarlo del todo a tus metas.</p>}
+        {dia.aproximado && <p className="bloque__ayuda">{dia.fecha === hoy ? 'Hoy' : 'Este día'} no llegamos a tu meta con los alimentos que marcaste: sumá más alimentos en Editar mis respuestas.</p>}
       </section>
       <div className="nutri-comidas">
         {dia.comidas.map(c => <TarjetaComida key={c.momento} c={c} semana={semana} fecha={dia.fecha} />)}

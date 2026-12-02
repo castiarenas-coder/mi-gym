@@ -16,7 +16,7 @@ const CATALOGO: AlimentoCatalogo[] = [
   alim('manzana', 'Manzana', 'frutas'),
 ]
 
-const PERFIL_CUERPO = { altura_cm: 175 as number | null, edad: 30, fecha_nacimiento: null, sexo: 'hombre', actividad: 'moderado', objetivo: null }
+const PERFIL_CUERPO = { altura_cm: 175 as number | null, edad: 30, fecha_nacimiento: null as string | null, sexo: 'hombre', actividad: 'moderado', objetivo: null }
 const RESP_PERFIL = (p: object, peso: number | null) => ({ perfil: p, peso_kg: peso, fecha_peso: peso ? '2026-11-30' : null, calculos: null })
 
 interface Op { datos?: DatosNutri; cuerpo?: typeof PERFIL_CUERPO; peso?: number | null; sugeridos?: number[] }
@@ -212,6 +212,13 @@ describe('Cuestionario: borrador y pasos', () => {
     expect(screen.getByRole('progressbar', { name: 'Avance' })).toHaveAttribute('aria-valuenow', '3')
   })
 
+  it('con ?paso=0 abre en el primer paso aunque haya otro guardado', async () => {
+    api({ datos: { paso: 8, completo: true, aviso_aceptado: '2026-12-01T10:00:00.000Z', condicion: false } })
+    verApp('/nutricion/cuestionario?paso=0')
+    await screen.findByRole('progressbar', { name: 'Avance' })
+    expect(screen.getByText('Paso 1 de 9')).toBeInTheDocument()
+  })
+
   it('"Atrás" vuelve al paso anterior', async () => {
     await abrir(3)
     await userEvent.click(screen.getByRole('button', { name: 'Atrás' }))
@@ -241,6 +248,24 @@ describe('Cuestionario: datos del cuerpo', () => {
     expect(put.body).toEqual({ altura_cm: 168 })
     const post = llamadas.find(l => l.metodo === 'POST' && l.ruta === '/api/medidas')!
     expect(post.body).toMatchObject({ peso_kg: 72.5 })
+  })
+
+  it('con fecha de nacimiento guardada, editar la edad la borra para que mande la edad nueva', async () => {
+    const { llamadas } = await abrir(2, { cuerpo: { ...PERFIL_CUERPO, edad: 36, fecha_nacimiento: '1990-01-15' } })
+    expect(screen.getByText(/sale de tu fecha de nacimiento/)).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText(/Edad/))
+    await userEvent.type(screen.getByLabelText(/Edad/), '40')
+    await userEvent.click(siguiente())
+    await screen.findByRole('heading', { name: 'Restricciones' })
+    const put = llamadas.find(l => l.metodo === 'PUT' && l.ruta === '/api/perfil')!
+    expect(put.body).toEqual({ edad: 40, fecha_nacimiento: null })
+  })
+
+  it('con fecha de nacimiento y la edad sin tocar, no borra la fecha', async () => {
+    const { llamadas } = await abrir(2, { cuerpo: { ...PERFIL_CUERPO, edad: 36, fecha_nacimiento: '1990-01-15' } })
+    await userEvent.click(siguiente())
+    await screen.findByRole('heading', { name: 'Restricciones' })
+    expect(llamadas.some(l => l.ruta === '/api/perfil' && l.metodo === 'PUT')).toBe(false)
   })
 
   it('si no falta nada no toca las rutas de Progreso', async () => {
@@ -336,8 +361,9 @@ describe('Cuestionario: comidas, tiempo, entrenamiento y resumen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Armar mi plan' }))
     await waitFor(() => expect(llamadas.some(l => l.metodo === 'POST' && l.ruta === '/api/nutricion/planes')).toBe(true))
     const post = llamadas.find(l => l.ruta === '/api/nutricion/planes')!
-    expect(post.body).toEqual({ semana: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
-    expect(ultimoPut(llamadas)).toMatchObject({ paso: 8, agua_ml: null })
+    // Regenera siempre: si ya había un plan esta semana, se rearma con las respuestas nuevas.
+    expect(post.body).toEqual({ semana: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), regenerar: true })
+    expect(ultimoPut(llamadas)).toMatchObject({ paso: 8, agua_ml: null, completo: true })
     // La pantalla de Nutrición llega en otra tarea: acá basta con que el asistente se haya ido.
     await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Avance' })).not.toBeInTheDocument())
   })

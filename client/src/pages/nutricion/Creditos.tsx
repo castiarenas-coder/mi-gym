@@ -21,6 +21,7 @@ export function Creditos() {
               {seguro(c.licencia_url)
                 ? <a href={c.licencia_url} target="_blank" rel="noopener noreferrer">{c.licencia}</a>
                 : <span>{c.licencia}</span>}
+              {c.nota && <span className="bloque__ayuda">· {c.nota}</span>}
               {seguro(c.original_url) && <a href={c.original_url} target="_blank" rel="noopener noreferrer">Original</a>}
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorApi } from '../../api/cliente'
 import { lunesDe, useArmarPlan, useCatalogoNutri, useGuardarNutriPerfil, useNutriPerfil } from '../../api/nutricion'
 import { useGuardarMedida, useGuardarPerfil, usePerfil } from '../../api/progreso'
@@ -41,6 +41,9 @@ interface Props { nutri: PerfilNutri; cuerpoInicial: RespuestaPerfil; catalogo: 
 
 function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
   const navigate = useNavigate()
+  // ?paso=0 abre en el primer paso (por ejemplo, para responder embarazo o lactancia) aunque haya otro guardado.
+  const [params] = useSearchParams()
+  const pasoPedido = params.get('paso') === '0' ? 0 : null
   const guardar = useGuardarNutriPerfil()
   const guardarPerfil = useGuardarPerfil()
   const guardarMedida = useGuardarMedida()
@@ -48,7 +51,7 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
 
   const p0 = cuerpoInicial.perfil
   const [datos, setDatos] = useState<DatosNutri>(() => conDefectos(nutri.datos, nutri.dias_entreno_sugeridos, catalogo))
-  const [paso, setPaso] = useState(() => Math.min(Math.max(nutri.datos.paso ?? 0, 0), ULTIMO))
+  const [paso, setPaso] = useState(() => pasoPedido ?? Math.min(Math.max(nutri.datos.paso ?? 0, 0), ULTIMO))
   const [cuerpo, setCuerpo] = useState<Cuerpo>({
     altura: p0.altura_cm === null ? '' : String(p0.altura_cm),
     edad: p0.edad === null ? '' : String(p0.edad),
@@ -102,7 +105,11 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
     const cambios: Partial<Perfil> = {}
     const a = aNumero(cuerpo.altura), e = aNumero(cuerpo.edad)
     if (a !== null && a !== p0.altura_cm) cambios.altura_cm = a
-    if (e !== null && Math.round(e) !== p0.edad) cambios.edad = Math.round(e)
+    if (e !== null && Math.round(e) !== p0.edad) {
+      cambios.edad = Math.round(e)
+      // Con fecha de nacimiento, el servidor calcula la edad desde ella e ignora la escrita: se borra la fecha.
+      if (p0.fecha_nacimiento) cambios.fecha_nacimiento = null
+    }
     if (cuerpo.sexo && cuerpo.sexo !== p0.sexo) cambios.sexo = cuerpo.sexo as Perfil['sexo']
     if (cuerpo.actividad && cuerpo.actividad !== p0.actividad) cambios.actividad = cuerpo.actividad as Perfil['actividad']
     if (Object.keys(cambios).length) await guardarPerfil.mutateAsync(cambios)
@@ -137,7 +144,8 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
     setError(null)
     setOcupado(true)
     try {
-      await guardar.mutateAsync({ ...datosFinales(), paso: ULTIMO })
+      // completo: la persona terminó el cuestionario; recién ahí el servidor arma planes.
+      await guardar.mutateAsync({ ...datosFinales(), paso: ULTIMO, completo: true })
       await armar.mutateAsync(lunesDe(new Date()))
       navigate('/nutricion')
     } catch (e) {
@@ -177,7 +185,7 @@ function Asistente({ nutri, cuerpoInicial, catalogo }: Props) {
       <section className="tarjeta nutri-paso">
         {paso === 0 && <Paso0Aviso {...base} preguntaEmbarazo={preguntaEmbarazo} />}
         {paso === 1 && <Paso1Objetivo {...base} />}
-        {paso === 2 && <Paso2Cuerpo {...base} cuerpo={cuerpo} cambiarCuerpo={cambiarCuerpo} preguntarEmbarazo={!preguntaEmbarazo} />}
+        {paso === 2 && <Paso2Cuerpo {...base} cuerpo={cuerpo} cambiarCuerpo={cambiarCuerpo} preguntarEmbarazo={!preguntaEmbarazo} conFechaNacimiento={!!p0.fecha_nacimiento} />}
         {paso === 3 && <Paso3Restricciones {...base} catalogo={catalogo} />}
         {paso === 4 && <Paso4Alimentos {...base} catalogo={catalogo} />}
         {paso === 5 && <Paso5Comidas {...base} />}

@@ -4,7 +4,7 @@ import { lunesDe, useNutriPerfil, usePlan, useRegenerarPlan } from '../../api/nu
 import { ConfirmarDialogo } from '../../components/ConfirmarDialogo'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga } from '../../lib/formato'
-import { AvisoFijo, BannerDesactualizado, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
+import { AvisoFijo, BannerDesactualizado, ChipsComida, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
 import { nombreMomento } from './Nutricion'
 
 const FLEXIBILIZADO: Record<string, string> = { presupuesto: 'el presupuesto', tiempo: 'el tiempo de preparación', disponibles: 'los alimentos que tenés' }
@@ -57,6 +57,7 @@ export function Semana() {
                       <span className="nutri-comida__momento">{nombreMomento(c.momento)}</span>
                       <strong>{c.nombre}</strong>
                     </Link>
+                    <ChipsComida c={c} />
                     <span className="nutri-comida__items">
                       {c.items.map(i => (
                         <span key={i.alimento_id} className="nutri-comida__item">

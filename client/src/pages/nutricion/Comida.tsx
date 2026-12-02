@@ -42,7 +42,8 @@ export function Comida() {
               <li key={i.alimento_id}>
                 <span className="nutri-ingrediente__nombre">{i.nombre}</span>
                 <span>{i.porcion_texto}</span>
-                <span className="bloque__ayuda">{Math.round(i.g)} g</span>
+                {/* Si la porción casera ya está en gramos ("50 g"), no se repite. */}
+                {i.porcion_texto.trim() !== `${Math.round(i.g)} g` && <span className="bloque__ayuda">{Math.round(i.g)} g</span>}
                 {i.complemento && <span className="nutri-complemento">+ complemento</span>}
               </li>
             ))}

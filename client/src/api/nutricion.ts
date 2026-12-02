@@ -57,11 +57,14 @@ export function usePlan(semana: string, habilitado = true) {
   })
 }
 
-/** "Armar mi plan": POST sin regenerar (el servidor devuelve el de la semana si ya existe). */
+/**
+ * "Armar mi plan" al final del cuestionario: POST con regenerar, así un plan que ya existía esta semana se
+ * rearma con las respuestas nuevas (sin plan previo, el servidor lo arma igual).
+ */
 export function useArmarPlan() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (semana: string) => enviar<PlanNutri>('POST', '/nutricion/planes', { semana }),
+    mutationFn: (semana: string) => enviar<PlanNutri>('POST', '/nutricion/planes', { semana, regenerar: true }),
     onSuccess: (plan, semana) => {
       qc.setQueryData(['nutricion', 'plan', semana], plan)
       return qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] })

@@ -321,6 +321,8 @@ export interface DatosNutri {
   agua_ml?: number | null
   aviso_aceptado?: string | null
   paso?: number
+  /** "Armar mi plan" lo pone en true: la persona terminó el cuestionario al menos una vez. */
+  completo?: boolean
 }
 
 export interface ObjetivosNutri { kcal: number; prot: number; carb: number; grasa: number; agua_ml: number }
@@ -330,7 +332,7 @@ export interface PerfilNutri {
   datos: DatosNutri
   objetivos: ObjetivosNutri | null
   bloqueado: { motivo: MotivoBloqueo } | null
-  /** Qué falta para armar el plan: 'altura', 'edad', 'sexo', 'actividad', 'peso', 'momentos', 'cuestionario'... */
+  /** Qué falta para armar el plan: 'altura', 'edad', 'sexo', 'actividad', 'peso', 'momentos', 'cuestionario', 'embarazo'... */
   faltan: string[]
   desactualizado: boolean
   dias_entreno_sugeridos: number[]
@@ -389,7 +391,8 @@ export interface ComidaPlan {
   prot: number
   carb: number
   grasa: number
-  marca: boolean
+  /** Comida pegada al entrenamiento: antes, después o ninguna. */
+  marca: 'antes' | 'despues' | null
   repetida?: boolean
 }
 export interface DiaPlan {
@@ -415,4 +418,4 @@ export interface PlanNutri {
   generado?: string
 }
 
-export interface CreditoFoto { id: string; autor: string; licencia: string; licencia_url: string | null; original_url: string }
+export interface CreditoFoto { id: string; autor: string; licencia: string; licencia_url: string | null; original_url: string; /** Cambio hecho a la foto (por ejemplo 'redimensionada'). */ nota?: string }

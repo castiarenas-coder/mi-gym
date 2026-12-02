@@ -17,9 +17,11 @@ interface Props extends PropsPaso {
   cambiarCuerpo: (parcial: Partial<Cuerpo>) => void
   /** Si el sexo recién se supo acá, la pregunta de embarazo no se hizo en el primer paso. */
   preguntarEmbarazo: boolean
+  /** El perfil tiene fecha de nacimiento: la edad sale de ahí, y si se cambia, la fecha se borra. */
+  conFechaNacimiento?: boolean
 }
 
-export function Paso2Cuerpo({ datos, cambiar, cuerpo, cambiarCuerpo, preguntarEmbarazo }: Props) {
+export function Paso2Cuerpo({ datos, cambiar, cuerpo, cambiarCuerpo, preguntarEmbarazo, conFechaNacimiento = false }: Props) {
   return (
     <>
       <h2 className="seccion__titulo">Tus datos</h2>
@@ -53,6 +55,7 @@ export function Paso2Cuerpo({ datos, cambiar, cuerpo, cambiarCuerpo, preguntarEm
           {ACTIVIDADES.map(a => <option key={a.valor} value={a.valor}>{a.texto}</option>)}
         </select>
       </label>
+      {conFechaNacimiento && <p className="nutri-ayuda">Tu edad sale de tu fecha de nacimiento. Si la cambiás, guardamos la edad nueva y se borra esa fecha.</p>}
       {preguntarEmbarazo && cuerpo.sexo === 'mujer' && <PreguntaEmbarazo datos={datos} cambiar={cambiar} />}
     </>
   )

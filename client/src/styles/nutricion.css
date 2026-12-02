@@ -52,6 +52,9 @@
 .nutri-comida__items { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.85rem; color: var(--texto-suave); }
 .nutri-comida__kcal { font-weight: 800; white-space: nowrap; }
 .nutri-complemento { font-size: 0.75rem; font-weight: 700; color: var(--acento); }
+.nutri-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.nutri-chip { font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--acento); color: var(--acento); }
+.nutri-chip--suave { border-color: var(--borde); color: var(--texto-suave); }
 .nutri-semana { display: grid; gap: 12px; }
 .nutri-dia { display: grid; gap: 8px; align-content: start; }
 .nutri-dia__cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
