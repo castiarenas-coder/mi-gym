@@ -167,7 +167,14 @@ export function crearClienteSupabase({ url, anonKey, fetchFn = fetch, guardarSes
     async cuenta() {
       const s = await leerSesion();
       if (!s?.access_token) throw new ErrorSupabase('sin_sesion', 'No hay sesión iniciada');
-      const r = await autenticada(`/rest/v1/cuentas?select=${encodeURIComponent('plan,consentimiento_en,generacion,es_admin')}`, { metodo: 'GET', timeout: timeoutCuentaMs });
+      const pedirCuenta = (columnas) => autenticada(`/rest/v1/cuentas?select=${encodeURIComponent(columnas)}`, { metodo: 'GET', timeout: timeoutCuentaMs });
+      let r = await pedirCuenta('plan,consentimiento_en,generacion,es_admin');
+      if (r.status === 400) {
+        // Migración 0003 sin aplicar: la columna es_admin no existe todavía (42703). Se reintenta sin ella.
+        const cuerpo = await cuerpoDe(r);
+        if (cuerpo?.code !== '42703' && !/es_admin/.test(String(cuerpo?.message ?? ''))) throw errorDeEstado(r.status, cuerpo);
+        r = await pedirCuenta('plan,consentimiento_en,generacion');
+      }
       const filas = await exigir(r);
       const fila = Array.isArray(filas) ? filas[0] : null;
       const actual = await leerSesion();

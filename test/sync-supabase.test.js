@@ -249,6 +249,23 @@ test('cuenta() devuelve es_admin: email, plan y consentimiento', async () => {
   assert.equal(new URL(llamadas[0].url).searchParams.get('select'), 'plan,consentimiento_en,generacion,es_admin');
 });
 
+test('cuenta() tolera que la columna es_admin no exista aún (42703): reintenta sin ella', async () => {
+  let n = 0;
+  const { cliente, llamadas } = crear({
+    rutas: () => (++n === 1
+      ? resp(400, { code: '42703', message: 'column cuentas.es_admin does not exist' })
+      : resp(200, [{ plan: 'pro', consentimiento_en: null, generacion: 2 }])),
+  });
+  assert.deepEqual(await cliente.cuenta(), { id: null, email: 'a@b.c', plan: 'pro', consentimiento_en: null, generacion: 2, es_admin: false });
+  assert.equal(llamadas.length, 2);
+  assert.equal(new URL(llamadas[1].url).searchParams.get('select'), 'plan,consentimiento_en,generacion');
+});
+
+test('cuenta() con otro 400 sigue fallando', async () => {
+  const { cliente } = crear({ rutas: () => resp(400, { code: '22P02', message: 'otra cosa' }) });
+  await assert.rejects(cliente.cuenta());
+});
+
 test('cuenta() sin fila usa plan gratis y sin consentimiento', async () => {
   const { cliente } = crear({ rutas: () => resp(200, []) });
   assert.deepEqual(await cliente.cuenta(), { id: null, email: 'a@b.c', plan: 'gratis', consentimiento_en: null, generacion: 1, es_admin: false });

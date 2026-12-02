@@ -37,6 +37,16 @@ test('primera lectura baja y guarda la foto', async () => {
   assert.equal(foto.categorias.length, 2);
 });
 
+test('descarta videos de Rumbo con un youtube_id inválido', async () => {
+  const filas = [{ id: 'c1', nombre: 'Y', pro: false, orden: 1, clases_videos: [
+    { id: 'v1', titulo: 'ok', youtube_id: 'aaaaaaaaaaa', minutos: 1, orden: 1 },
+    { id: 'v2', titulo: 'corto', youtube_id: 'abc', minutos: 1, orden: 2 },
+    { id: 'v3', titulo: 'raro', youtube_id: 'aaaaa aaaaa', minutos: 1, orden: 3 },
+    { id: 'v4', titulo: 'nulo', youtube_id: null, minutos: 1, orden: 4 }] }];
+  const { rumbo } = montar({ cliente: { clasesPublicas: async () => filas } });
+  assert.deepEqual((await rumbo.leer()).categorias[0].videos.map(v => v.id), ['v1']);
+});
+
 test('dentro de 10 min no vuelve a pedir', async () => {
   const { rumbo, pedidos, avanzar } = montar();
   await rumbo.leer();

@@ -4,12 +4,15 @@ import { planGuardado, esAdmin } from '../plan.js';
 const CLAVE = 'clases_rumbo';
 const VIGENCIA_MS = 10 * 60_000;
 
+const ID_YOUTUBE = /^[A-Za-z0-9_-]{11}$/;
+
 const porOrden = (a, b) => (a.orden ?? 0) - (b.orden ?? 0);
 
 function aCategoria(fila) {
   return {
     id: fila.id, nombre: fila.nombre, pro: fila.pro === true, orden: fila.orden,
     videos: (fila.clases_videos ?? [])
+      .filter(v => ID_YOUTUBE.test(v.youtube_id ?? ''))
       .map(({ id, titulo, youtube_id, minutos, orden }) => ({ id, titulo, youtube_id, minutos, orden }))
       .sort(porOrden),
   };

@@ -27,12 +27,12 @@ const NUBE = () => [
 function clienteFalso() {
   const c = {
     info: { id: 'u-1', email: 'a@b.com', plan: 'gratis', consentimiento_en: null },
-    nube: NUBE(), llamadas: [], error: null,
+    nube: NUBE(), llamadas: [], error: null, filas: null,
     cuenta: async () => ({ ...c.info }),
     cerrarSesion: async () => {},
     borrarCuenta: async () => {},
     clasesPublicas: async () => c.nube,
-    escribirClases: async (args) => { c.llamadas.push(args); if (c.error) throw c.error; return []; },
+    escribirClases: async (args) => { c.llamadas.push(args); if (c.error) throw c.error; return c.filas ?? [{ id: 'fila-1' }]; },
   };
   return c;
 }
@@ -133,7 +133,7 @@ test('borrar categoria propia borra sus clases', async () => {
   const otra = await nuevaCategoria(s, 'Queda');
   await mandar(s, 'POST', '/api/clases/mias/clases', { categoria_ref: `propia:${cat}`, link: link(ID1), titulo: 'Uno' });
   await mandar(s, 'POST', '/api/clases/mias/clases', { categoria_ref: `propia:${otra}`, link: link(ID2), titulo: 'Dos' });
-  assert.equal((await mandar(s, 'DELETE', `/api/clases/mias/categorias/${cat}`)).status, 204);
+  assert.equal((await mandar(s, 'DELETE', `/api/clases/mias/categorias/${cat}`)).status, 200);
   assert.deepEqual(s.db.prepare('SELECT titulo FROM mis_clases').all().map(f => f.titulo), ['Dos']);
   assert.equal(s.db.prepare("SELECT COUNT(*) n FROM sync_borrados WHERE tipo = 'clase'").get().n, 1);
 });
@@ -151,10 +151,10 @@ test('admin true → reenvía a escribirClases con tabla/método/id correctos e 
   await get(s);
   assert.equal((await mandar(s, 'POST', '/api/clases/rumbo/categorias', { nombre: 'Nueva', pro: true })).status, 201);
   assert.equal((await mandar(s, 'PATCH', `/api/clases/rumbo/categorias/${UUID_A}`, { nombre: 'Yoga 2', orden: 5 })).status, 200);
-  assert.equal((await mandar(s, 'DELETE', `/api/clases/rumbo/categorias/${UUID_A}`)).status, 204);
+  assert.equal((await mandar(s, 'DELETE', `/api/clases/rumbo/categorias/${UUID_A}`)).status, 200);
   assert.equal((await mandar(s, 'POST', '/api/clases/rumbo/videos', { categoria_id: UUID_A, link: link(ID1), titulo: 'V', minutos: 9 })).status, 201);
   assert.equal((await mandar(s, 'PATCH', '/api/clases/rumbo/videos/v1', { titulo: 'V2', link: link(ID2) })).status, 200);
-  assert.equal((await mandar(s, 'DELETE', '/api/clases/rumbo/videos/v1')).status, 204);
+  assert.equal((await mandar(s, 'DELETE', '/api/clases/rumbo/videos/v1')).status, 200);
   assert.deepEqual(cliente.llamadas.map(l => [l.metodo, l.tabla, l.id ?? null]), [
     ['POST', 'clases_categorias', null], ['PATCH', 'clases_categorias', UUID_A], ['DELETE', 'clases_categorias', UUID_A],
     ['POST', 'clases_videos', null], ['PATCH', 'clases_videos', 'v1'], ['DELETE', 'clases_videos', 'v1'],
@@ -179,6 +179,27 @@ test('plan_requerido de la nube → 403 con el texto', async () => {
   const r2 = await mandar(s, 'DELETE', `/api/clases/rumbo/categorias/${UUID_A}`);
   assert.equal(r2.status, 503);
   assert.equal(r2.json.error, 'Sin conexión');
+});
+
+test('PATCH/DELETE de Rumbo con respuesta vacía de la nube → 404', async () => {
+  const cliente = clienteFalso();
+  cliente.filas = [];
+  const { s } = await servidor({ cliente, admin: true });
+  assert.equal((await mandar(s, 'PATCH', `/api/clases/rumbo/categorias/${UUID_A}`, { nombre: 'X' })).status, 404);
+  assert.equal((await mandar(s, 'DELETE', `/api/clases/rumbo/categorias/${UUID_A}`)).status, 404);
+  assert.equal((await mandar(s, 'PATCH', '/api/clases/rumbo/videos/v1', { titulo: 'X' })).status, 404);
+  const r = await mandar(s, 'DELETE', '/api/clases/rumbo/videos/v1');
+  assert.equal(r.status, 404);
+  assert.equal(r.json.error, 'No existe');
+});
+
+test('DELETE de una clase propia responde { ok: true }', async () => {
+  const { s } = await servidor();
+  const cat = await nuevaCategoria(s, 'C');
+  const id = (await mandar(s, 'POST', '/api/clases/mias/clases', { categoria_ref: `propia:${cat}`, link: link(ID1), titulo: 'Uno' })).json.id;
+  const r = await mandar(s, 'DELETE', `/api/clases/mias/clases/${id}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { ok: true });
 });
 
 test('terminar guarda sesión "Clase: X" con duración y llama alFinalizar', async () => {

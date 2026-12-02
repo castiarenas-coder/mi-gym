@@ -125,7 +125,7 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
       db.prepare('DELETE FROM mis_clases_categorias WHERE id = ?').run(c.id);
       db.exec('COMMIT');
     } catch (err) { db.exec('ROLLBACK'); throw err; }
-    res.status(204).end();
+    res.json({ ok: true });
   });
 
   router.post('/mias/clases', (req, res) => {
@@ -177,7 +177,7 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
     const c = clasePropia(req.params.uid, req.persona);
     if (!c) return falla(res, 404, 'Clase no encontrada');
     db.prepare('DELETE FROM mis_clases WHERE id = ?').run(c.id);
-    res.status(204).end();
+    res.json({ ok: true });
   });
 
   // ---- Clases de Rumbo (administración): se escriben en la nube y la caché se invalida ----
@@ -188,7 +188,10 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
     try {
       const filas = await cliente.escribirClases(args);
       clasesRumbo.invalidar();
-      return Array.isArray(filas) ? filas : [];
+      const lista = Array.isArray(filas) ? filas : [];
+      // PATCH/DELETE que no tocaron ninguna fila: RLS lo bloqueó o el id no existe.
+      if (args.metodo !== 'POST' && !lista.length) { falla(res, 404, 'No existe'); return undefined; }
+      return lista;
     } catch (err) {
       if (err?.codigo === 'plan_requerido') falla(res, 403, MENSAJE_ADMIN);
       else if (err?.codigo === 'sin_red') falla(res, 503, 'Sin conexión');
@@ -251,7 +254,7 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
     const id = idNube(req, res);
     if (!id) return undefined;
     const filas = await escribir(res, { metodo: 'DELETE', tabla: 'clases_categorias', id });
-    if (filas) res.status(204).end();
+    if (filas) res.json({ ok: true });
     return undefined;
   });
 
@@ -309,7 +312,7 @@ export function clasesRouter(db, { clasesRumbo, cliente = null, ahora = () => ne
     const id = idNube(req, res);
     if (!id) return undefined;
     const filas = await escribir(res, { metodo: 'DELETE', tabla: 'clases_videos', id });
-    if (filas) res.status(204).end();
+    if (filas) res.json({ ok: true });
     return undefined;
   });
 
