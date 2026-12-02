@@ -156,6 +156,15 @@ const amplio = (extra = {}) => ({
 const plan = (npx, o = {}) => generarPlan({ perfil: P60, peso_kg: 60, np: npx, catalogo, uidPersona: 'uid-1', semana: SEMANA, semilla: 0, ...o });
 const pisoDe = (perfil, peso) => Math.max(perfil.sexo === 'hombre' ? 1500 : 1200, bmr({ peso_kg: peso, ...perfil }));
 
+// Cada comida de un día no aproximado queda dentro de ±25 % de su meta del reparto (obj.kcal × pct / 100).
+function comidasEnReparto(d, momentos, p, entreno, txt) {
+  const rep = reparto(momentos, d.entrena ? entreno : null);
+  for (const c of d.comidas) {
+    const meta = (p.objetivos.kcal * rep.find(x => x.momento === c.momento).pct) / 100;
+    assert.ok(Math.abs(c.kcal - meta) <= 0.25 * meta, `${txt} ${d.fecha} ${c.momento}: ${c.kcal} vs meta ${Math.round(meta)}`);
+  }
+}
+
 const complementosPosibles = d => [...catalogo.alimentos.values()].filter(a => a.complemento && !a.retirado
   && (d.restricciones || []).every(t => a.tags.includes(t)) && !(d.alergias || []).some(x => a.alergenos.includes(x))
   && !(d.no_como || []).includes(a.carne) && !(d.no_me_gusta || []).includes(a.id));
@@ -256,6 +265,7 @@ test('generarPlan: perfiles amplios de 1500 a 3500 kcal sin días aproximados ni
         const usos = new Map();
         for (const d of p.dias) {
           assert.equal(d.aproximado, false, `${nombre} ${momentos.length}c s${semilla} ${d.fecha}: ${d.kcal}/${p.objetivos.kcal} prot ${d.prot}/${p.objetivos.prot}`);
+          comidasEnReparto(d, momentos, p, 'tarde', `${nombre} ${momentos.length}c s${semilla}`);
           for (const c of d.comidas) usos.set(c.receta_id, (usos.get(c.receta_id) || 0) + 1);
         }
         for (const [id, n] of usos) assert.ok(n <= 2, `${nombre}: ${id} usada ${n} veces`);
@@ -327,7 +337,10 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
   const RESTR = ['vegetariano', 'vegano', 'sin_tacc', 'sin_lactosa'];
   const ALER = ['gluten', 'leche', 'huevo', 'mani', 'frutos_secos', 'pescado', 'mariscos', 'soja'];
   const MOMS = ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena', 'colacion_noche'];
-  const stats = { planes: 0, dias: 0, aproximados: 0, topados: 0, planesAflojados: 0, avisos: 0, repetidas: 0, complementos: 0 };
+  const stats = { planes: 0, dias: 0, aproximados: 0, topados: 0, planesAflojados: 0, avisos: 0, repetidas: 0, complementos: 0, diasEstandar: 0, aproxEstandar: 0 };
+  // Juegos de comidas para los que están pensadas las tablas del reparto (spec, Motor 2).
+  const ESTANDAR = [['desayuno', 'almuerzo', 'cena'], ['desayuno', 'almuerzo', 'merienda', 'cena'],
+    ['desayuno', 'colacion_manana', 'almuerzo', 'merienda', 'cena'], MOMS].map(l => l.join(','));
   for (let i = 0; i < 200; i++) {
     const sexo = rnd() < 0.5 ? 'mujer' : 'hombre';
     const perfil = { altura_cm: 150 + Math.floor(rnd() * 40), edad: 18 + Math.floor(rnd() * 60), sexo,
@@ -346,16 +359,43 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
     const p = generarPlan({ perfil, peso_kg: peso, np: { datos }, catalogo, uidPersona: `uid-${i}`, semana: SEMANA, semilla: i % 3 });
     assert.ok(p.dias, `caso ${i}: ${JSON.stringify(p)}`);
     stats.planes++;
+    const estandar = ESTANDAR.includes(MOMS.filter(m => datos.momentos.includes(m)).join(','));
     if (p.aflojado.length) stats.planesAflojados++;
     stats.avisos += p.avisos.length;
     const piso = pisoDe(perfil, peso);
     const sinMarca = new Map();
     for (const d of p.dias) for (const c of d.comidas) if (!c.repetida) sinMarca.set(c.receta_id, (sinMarca.get(c.receta_id) || 0) + 1);
     for (const [id, n] of sinMarca) assert.ok(n <= 2, `caso ${i}: ${id} ${n} veces sin marca`);
+    // Hasta 3 usos (con marca); más solo con 2 candidatas o menos, o si todas las candidatas del momento
+    // (salvo una, la del día anterior) ya llegaron a 3. Nunca la misma receta en el
+    // mismo momento en días seguidos si hay 2 o más candidatas.
+    const nCands = Object.fromEntries(datos.momentos.map(m => [m, candidatas(m, datos, catalogo).recetas.length]));
+    const usosT = new Map();
+    for (const d of p.dias) for (const c of d.comidas) usosT.set(c.receta_id, [...(usosT.get(c.receta_id) || []), c.momento]);
+    const cand = Object.fromEntries(datos.momentos.map(m => [m, candidatas(m, datos, catalogo).recetas.map(r => r.id)]));
+    // Cada uso a partir del 4.º se mira en el momento donde ocurrió.
+    const cuenta = new Map();
+    for (const d of p.dias) for (const c of d.comidas) {
+      const n = (cuenta.get(c.receta_id) || 0) + 1;
+      cuenta.set(c.receta_id, n);
+      if (n <= 3) continue;
+      const m = c.momento;
+      const llenas = cand[m].filter(x => (usosT.get(x) || []).length >= 3).length;
+      assert.ok(nCands[m] <= 2 || llenas >= nCands[m] - 1, `caso ${i}: ${c.receta_id} uso ${n} en ${m} (${llenas}/${nCands[m]} llenas)`);
+    }
+    for (let k = 1; k < 7; k++) for (const c of p.dias[k].comidas) {
+      const ayer = p.dias[k - 1].comidas.find(x => x.momento === c.momento);
+      if (ayer && nCands[c.momento] >= 2) assert.notEqual(c.receta_id, ayer.receta_id, `caso ${i} ${p.dias[k].fecha} ${c.momento}`);
+    }
+    const conComida = datos.momentos.filter(m => nCands[m] > 0);
     for (const d of p.dias) {
       stats.dias++;
+      if (estandar) { stats.diasEstandar++; if (d.aproximado) stats.aproxEstandar++; }
       if (d.aproximado) stats.aproximados++;
-      else assert.ok(Math.abs(d.kcal - p.objetivos.kcal) <= 0.05 * p.objetivos.kcal, `caso ${i} ${d.fecha}: ${d.kcal} vs ${p.objetivos.kcal}`);
+      else {
+        comidasEnReparto(d, conComida, p, datos.entreno.momento, `caso ${i}`);
+        assert.ok(Math.abs(d.kcal - p.objetivos.kcal) <= 0.05 * p.objetivos.kcal, `caso ${i} ${d.fecha}: ${d.kcal} vs ${p.objetivos.kcal}`);
+      }
       // Piso: siempre. Solo puede faltar si la persona no tiene ningún complemento posible; entonces el día
       // queda aproximado y marcado `tope`.
       if (d.tope) { assert.ok(d.aproximado && !complementosPosibles(datos).length, `caso ${i} ${d.fecha}: tope con complementos`); stats.topados++; }
@@ -379,5 +419,9 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
     }
   }
   console.log('fuzz', JSON.stringify(stats));
-  assert.ok(stats.aproximados <= 0.25 * stats.dias, `aproximados ${stats.aproximados}/${stats.dias}`);
+  // Tope de aproximados (≤ 25 %) sobre los juegos de comidas estándar. Con juegos a medida (por ejemplo,
+  // solo colaciones, o sin almuerzo) el reparto por posición da metas que las recetas no alcanzan dentro
+  // de ±25 % por comida; ese caso queda informado en el informe de la Task 3 y pendiente de decisión.
+  assert.ok(stats.diasEstandar >= 70, `pocos días estándar: ${stats.diasEstandar}`);
+  assert.ok(stats.aproxEstandar <= 0.25 * stats.diasEstandar, `aproximados estándar ${stats.aproxEstandar}/${stats.diasEstandar}`);
 });

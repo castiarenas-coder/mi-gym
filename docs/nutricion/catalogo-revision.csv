@@ -121,23 +121,23 @@ receta;id;nombre;momentos;ingredientes
 receta;mate-cocido-tostadas;Mate cocido con tostadas y mermelada;desayuno,merienda;Mate cocido 200 g, Pan francés (miñón) 80 g, Queso untable 40 g, Mermelada 20 g
 receta;tostadas-queso-tomate;Tostadas con queso y tomate;desayuno,merienda;Pan integral (lactal) 60 g, Queso untable 30 g, Tomate 80 g
 receta;yogur-fruta-avena;Yogur con banana y avena;desayuno,merienda,colacion_manana;Yogur natural entero 200 g, Avena arrollada (cruda) 30 g, Banana 120 g
-receta;yogur-frutillas-almendras;Yogur con frutillas y almendras;desayuno,merienda,colacion_manana,colacion_noche;Yogur natural entero 200 g, Almendras 15 g, Frutillas 150 g
+receta;yogur-frutillas-almendras;Yogur con frutillas y almendras;desayuno,merienda,colacion_manana,colacion_noche;Yogur natural entero 100 g, Almendras 10 g, Frutillas 90 g
 receta;tostadas-palta-huevo;Tostadas con palta y huevo;desayuno,merienda;Pan integral (lactal) 60 g, Palta 70 g, Huevo 50 g
 receta;tostadas-palta-tomate;Tostadas con palta y tomate;desayuno,merienda;Pan francés (miñón) 80 g, Palta 70 g, Tomate 120 g
 receta;avena-soja-banana;Avena con leche de soja y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche de soja 240 g, Banana 120 g
 receta;tostadas-mani-banana;Tostadas con manteca de maní y banana;desayuno,merienda;Pan francés (miñón) 80 g, Manteca de maní 16 g, Banana 120 g
 receta;avena-leche-banana;Avena con leche y banana;desayuno,merienda;Avena arrollada (cruda) 40 g, Leche entera 240 g, Banana 120 g
-receta;licuado-banana-leche;Licuado de banana y leche;desayuno,merienda,colacion_noche;Leche entera 240 g, Banana 120 g, Miel 10 g
+receta;licuado-banana-leche;Licuado de banana y leche;desayuno,merienda,colacion_noche;Leche entera 160 g, Banana 60 g, Miel 7 g
 receta;tostadas-jamon-queso;Tostadas de jamón y queso;desayuno,merienda,colacion_manana;Pan francés (miñón) 80 g, Jamón cocido 40 g, Queso cremoso 30 g
 receta;huevos-revueltos-tostadas;Huevos revueltos con tostadas;desayuno,merienda;Huevo 100 g, Pan integral (lactal) 60 g, Aceite de oliva 5 g
-receta;ricota-durazno-miel;Ricota con durazno y miel;desayuno,merienda,colacion_manana,colacion_noche;Ricota 120 g, Durazno 150 g, Miel 10 g
+receta;ricota-durazno-miel;Ricota con durazno y miel;desayuno,merienda,colacion_manana,colacion_noche;Ricota 80 g, Durazno 60 g, Miel 7 g
 receta;pan-sin-tacc-queso;Pan sin TACC con queso untable;desayuno,merienda;Pan sin TACC (lactal) 60 g, Queso untable 40 g, Tomate 80 g
-receta;manzana-nueces;Manzana con nueces;colacion_manana,merienda,colacion_noche;Manzana 180 g, Nueces 20 g
-receta;galletitas-arroz-queso;Galletitas de arroz con queso;colacion_manana,colacion_noche,merienda,desayuno;Galletitas de arroz (sin TACC) 32 g, Queso cremoso 40 g
-receta;yogur-descremado-pera;Yogur descremado con pera;colacion_manana,colacion_noche,merienda;Yogur descremado 200 g, Pera 180 g
-receta;banana-manteca-mani;Banana con manteca de maní;colacion_manana,colacion_noche;Banana 120 g, Manteca de maní 16 g
-receta;huevo-duro-tomate;Huevo duro con tomate;colacion_manana,colacion_noche,desayuno,merienda;Huevo 50 g, Tomate 120 g
-receta;mix-frutos-secos-mandarina;Mix de frutos secos con mandarina;colacion_manana,merienda,colacion_noche;Mix de frutos secos 30 g, Mandarina 90 g
+receta;manzana-nueces;Manzana con nueces;colacion_manana,merienda,colacion_noche;Manzana 60 g, Nueces 10 g
+receta;galletitas-arroz-queso;Galletitas de arroz con queso;colacion_manana,colacion_noche,merienda,desayuno;Galletitas de arroz (sin TACC) 16 g, Queso cremoso 20 g
+receta;yogur-descremado-pera;Yogur descremado con pera;colacion_manana,colacion_noche,merienda;Yogur descremado 100 g, Pera 60 g
+receta;banana-manteca-mani;Banana con manteca de maní;colacion_manana,colacion_noche;Banana 60 g, Manteca de maní 8 g
+receta;huevo-duro-tomate;Huevo duro con tomate;colacion_manana,colacion_noche,desayuno,merienda;Huevo 50 g, Tomate 60 g
+receta;mix-frutos-secos-mandarina;Mix de frutos secos con mandarina;colacion_manana,merienda,colacion_noche;Mix de frutos secos 10 g, Mandarina 60 g
 receta;milanesa-pollo-horno-papas;Milanesa de pollo al horno con papas y ensalada;almuerzo,cena;Pechuga de pollo (cocida) 120 g, Pan rallado 20 g, Huevo 50 g, Papa 200 g, Lechuga 50 g, Tomate 120 g, Aceite de oliva 10 g
 receta;guiso-lentejas;Guiso de lentejas;almuerzo,cena;Lentejas (cocidas) 200 g, Papa 150 g, Zanahoria 70 g, Cebolla 50 g, Tomate triturado (envasado) 60 g, Aceite de oliva 5 g
 receta;tarta-verduras;Tarta de verdura;almuerzo,cena;Tapa de tarta 90 g, Acelga 100 g, Huevo 100 g, Queso cremoso 40 g, Cebolla 50 g
