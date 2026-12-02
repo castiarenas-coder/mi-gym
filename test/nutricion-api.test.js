@@ -26,7 +26,8 @@ const nueva = async nombre => (await s.pedir('/api/personas', { method: 'POST', 
 const perfilBase = id => api(id, '/api/perfil', { method: 'PUT', body: { altura_cm: 170, edad: 30, sexo: 'mujer', actividad: 'moderado' } });
 const peso = (id, kg, fecha = '2026-12-01') => api(id, '/api/medidas', { method: 'POST', body: { fecha, peso_kg: kg } });
 const cuestionario = (id, datos) => api(id, '/api/nutricion/perfil', { method: 'PUT', body: { datos } });
-const DATOS = { objetivo: 'bajar_grasa', ritmo: 0.25, momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'], aviso_aceptado: '2026-12-01T15:00:00.000Z' };
+const DATOS = { objetivo: 'bajar_grasa', ritmo: 0.25, momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'], aviso_aceptado: '2026-12-01T15:00:00.000Z',
+  condicion: false, embarazo: false, completo: true };
 const esperar = () => new Promise(r => setTimeout(r, 5));
 
 async function listo(nombre) {
@@ -90,6 +91,55 @@ test('faltan datos: POST /planes responde 400 con faltan', async () => {
   assert.equal(r.status, 400);
   assert.ok(r.json.faltan.includes('altura'));
   assert.ok(r.json.faltan.includes('cuestionario'));
+});
+
+test('cuestionario a medias: no hay plan (400 cuestionario) y GET /perfil lo informa', async () => {
+  const id = await nueva('A medias');
+  await perfilBase(id);
+  await peso(id, 70);
+  // Así queda el borrador después del paso 0: aviso aceptado, salud respondida y valores por defecto, sin completo.
+  const borrador = { aviso_aceptado: '2026-12-01T15:00:00.000Z', condicion: false, embarazo: false, paso: 1,
+    momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'], tiempo: 30, presupuesto: 2 };
+  const put = await cuestionario(id, borrador);
+  assert.equal(put.status, 200);
+  assert.deepEqual(put.json.faltan, ['cuestionario']);
+  assert.equal(put.json.objetivos, null);
+  const r = await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } });
+  assert.equal(r.status, 400);
+  assert.deepEqual(r.json.faltan, ['cuestionario']);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_planes WHERE persona_id = ?').get(id).n, 0);
+  // completo sin aviso válido o sin la respuesta de salud tampoco alcanza.
+  for (const malo of [{ ...DATOS, aviso_aceptado: null }, { ...DATOS, condicion: undefined }, { ...DATOS, completo: false }]) {
+    await cuestionario(id, JSON.parse(JSON.stringify(malo)));
+    const x = await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } });
+    assert.equal(x.status, 400, JSON.stringify(malo));
+    assert.deepEqual(x.json.faltan, ['cuestionario']);
+  }
+  assert.equal((await cuestionario(id, DATOS)).json.faltan.length, 0);
+  assert.equal((await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } })).status, 201);
+});
+
+test('completo debe ser sí o no', async () => {
+  const id = await nueva('Completo');
+  for (const completo of ['si', 1, null]) assert.equal((await cuestionario(id, { completo })).status, 400, String(completo));
+  assert.equal((await cuestionario(id, { completo: true })).status, 200);
+});
+
+test('mujer sin respuesta de embarazo: faltan embarazo y 400; al responder, 201', async () => {
+  const id = await nueva('Sin embarazo');
+  await api(id, '/api/perfil', { method: 'PUT', body: { altura_cm: 170, edad: 30, sexo: 'hombre', actividad: 'moderado' } });
+  await peso(id, 70);
+  const { embarazo, ...sinEmbarazo } = DATOS;
+  assert.equal(embarazo, false);
+  assert.deepEqual((await cuestionario(id, sinEmbarazo)).json.faltan, []);
+  // Cambia el sexo a mujer después de haber terminado: hasta responder, no hay plan.
+  await api(id, '/api/perfil', { method: 'PUT', body: { sexo: 'mujer' } });
+  assert.deepEqual((await api(id, '/api/nutricion/perfil')).json.faltan, ['embarazo']);
+  const r = await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } });
+  assert.equal(r.status, 400);
+  assert.deepEqual(r.json.faltan, ['embarazo']);
+  await cuestionario(id, { ...sinEmbarazo, embarazo: false });
+  assert.equal((await api(id, '/api/nutricion/planes', { method: 'POST', body: { semana: LUNES } })).status, 201);
 });
 
 test('plan generado y guardado; el segundo POST devuelve el mismo; regenerar cambia la semilla en la misma fila', async () => {

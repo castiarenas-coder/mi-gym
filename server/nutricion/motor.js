@@ -63,6 +63,20 @@ export function bloqueo(perfil, np) {
   return null;
 }
 
+const avisoValido = v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && !Number.isNaN(Date.parse(v));
+
+/**
+ * Lo que falta del cuestionario para armar un plan: ['cuestionario'] si no se terminó nunca ("Armar mi
+ * plan" marca `completo: true`), si el aviso no está aceptado o si falta la respuesta de salud; ['embarazo']
+ * si la persona es mujer y no respondió embarazo o lactancia (por ejemplo, cambió el sexo después).
+ */
+export function faltaCuestionario(perfil, np) {
+  const d = np?.datos;
+  if (!d || d.completo !== true || !avisoValido(d.aviso_aceptado) || typeof d.condicion !== 'boolean') return ['cuestionario'];
+  if (perfil?.sexo === 'mujer' && typeof d.embarazo !== 'boolean') return ['embarazo'];
+  return [];
+}
+
 export function faltantes(perfil, peso_kg) {
   const p = perfil || {};
   const f = [];

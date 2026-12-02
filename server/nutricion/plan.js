@@ -1,8 +1,8 @@
 // Plan semanal: sorteo, elección de recetas, ajuste del día y armado del plan. Funciones puras, sin base.
 // Importa de motor.js (que a su vez reexporta generarPlan): acá no se usa nada importado al cargar el módulo.
-import { ORDEN, HUECO, AFLOJABLES, lista, momentosValidos, bloqueo, faltantes, objetivos, reparto, candidatas, pisoKcal, hashTexto, mulberry32 } from './motor.js';
+import { ORDEN, HUECO, AFLOJABLES, lista, momentosValidos, bloqueo, faltantes, faltaCuestionario, objetivos, reparto, candidatas, pisoKcal, hashTexto, mulberry32 } from './motor.js';
 import {
-  TOL_COMIDA, PISO_PROT, MAX_MEDIAS, r1, cumpleKcal, cumple, claveComida, menor,
+  TOL_COMIDA, PISO_PROT, TECHO_PROT, MAX_MEDIAS, r1, cumpleKcal, cumple, claveComida, menor,
   escalar, escalarComida, complementos, rangoReceta,
 } from './escalado.js';
 
@@ -75,7 +75,9 @@ function elegirComida({ cands, ayer, usos, meta, rnd, ctx, seguro = () => true, 
   // si no, la de mejor clave. `cumplio` dice si llegó a la meta.
   const buscar = t => {
     const solas = t.map(r => ({ r, e: escalar(r, meta.kcal, meta.prot, ctx.catalogo) }));
-    const sola = solas.find(x => cumple(x.e, meta.kcal, meta.prot));
+    // Entre las que cumplen solas, primero las que no se pasan del techo de proteína.
+    const sola = solas.find(x => cumple(x.e, meta.kcal, meta.prot) && x.e.prot <= TECHO_PROT * Math.max(meta.prot, 1))
+      ?? solas.find(x => cumple(x.e, meta.kcal, meta.prot));
     if (sola) return { ...sola, cumplio: true };
     let mejor = null, mc = null;
     for (const r of t) {
@@ -213,7 +215,7 @@ export function generarPlan({ perfil, peso_kg, np, catalogo, uidPersona, semana,
   const b = bloqueo(perfil, np);
   if (b) return { bloqueado: b };
   const f = faltantes(perfil, peso_kg);
-  if (!np || !np.datos) f.push('cuestionario');
+  f.push(...faltaCuestionario(perfil, np));
   if (f.length) return { faltan: f };
   if (np.datos.momentos != null && !momentosValidos(np.datos.momentos)) return { faltan: ['momentos'] };
   const obj = objetivos(perfil, peso_kg, np);

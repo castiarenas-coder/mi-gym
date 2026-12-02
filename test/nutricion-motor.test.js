@@ -185,8 +185,11 @@ const catalogo = cargarCatalogo();
 const TODOS = [...catalogo.alimentos.keys()];
 const SEMANA = '2026-12-07';
 const P60 = { altura_cm: 165, edad: 30, sexo: 'mujer', actividad: 'moderado', objetivo: 'mantener' };
+// Cuestionario terminado: aviso aceptado, salud respondida y "Armar mi plan" tocado.
+const TERMINADO = { aviso_aceptado: '2026-12-01T15:00:00.000Z', condicion: false, embarazo: false, completo: true };
 const amplio = (extra = {}) => ({
   datos: {
+    ...TERMINADO,
     objetivo: 'mantener', restricciones: [], alergias: [], no_como: [], no_me_gusta: [],
     disponibles: TODOS, momentos: ['desayuno', 'almuerzo', 'merienda', 'cena'],
     tiempo: null, presupuesto: 3, entreno: { dias: [0, 2, 4], momento: 'tarde' }, ...extra,
@@ -269,6 +272,19 @@ test('generarPlan: bloqueado y faltan', () => {
   assert.deepEqual(f, { faltan: ['altura'] });
 });
 
+test('generarPlan: sin terminar el cuestionario no arma plan; mujer sin respuesta de embarazo tampoco', () => {
+  const { completo, ...aMedias } = amplio().datos;
+  assert.equal(completo, true);
+  assert.deepEqual(plan({ datos: aMedias }), { faltan: ['cuestionario'] });
+  assert.deepEqual(plan(amplio({ aviso_aceptado: null })), { faltan: ['cuestionario'] });
+  assert.deepEqual(plan(amplio({ condicion: undefined })), { faltan: ['cuestionario'] });
+  assert.deepEqual(plan(null), { faltan: ['cuestionario'] });
+  const { embarazo, ...sinEmbarazo } = amplio().datos;
+  assert.equal(embarazo, false);
+  assert.deepEqual(plan({ datos: sinEmbarazo }), { faltan: ['embarazo'] });
+  assert.ok(plan({ datos: sinEmbarazo }, { perfil: { ...P60, sexo: 'hombre' } }).dias);
+});
+
 test('generarPlan: mismo input -> mismo plan; otra semilla -> otro plan', () => {
   const a = plan(amplio());
   assert.deepEqual(plan(amplio()), a);
@@ -313,6 +329,26 @@ test('generarPlan: perfiles amplios de 1500 a 3500 kcal sin días aproximados ni
       }
     }
   }
+});
+
+test('generarPlan: techo de proteína y porciones realistas de complementos en perfiles amplios', () => {
+  let dias = 0, sobre = 0, max = 0;
+  for (const [, perfil, peso, objetivo] of PERFILES_AMPLIOS) for (const momentos of LISTAS) for (const semilla of [0, 1, 2]) {
+    const p = generarPlan({ perfil, peso_kg: peso, np: amplio({ objetivo, ritmo: 0.5, momentos }), catalogo, uidPersona: 'uid-amplio', semana: SEMANA, semilla });
+    for (const d of p.dias) {
+      dias++;
+      const r = d.prot / p.objetivos.prot;
+      max = Math.max(max, r);
+      if (r > 1.3) sobre++;
+      for (const c of d.comidas) for (const it of c.items) {
+        const a = catalogo.alimentos.get(it.alimento_id);
+        // Leche, yogur, tofu y otros de porción grande (no fruta): hasta 3 porciones.
+        if (it.complemento && a.porcion.g >= 100 && a.grupo !== 'frutas') assert.ok(it.g <= 3 * a.porcion.g, `${a.id} ${it.g} g`);
+      }
+    }
+  }
+  console.log('proteina amplios', JSON.stringify({ dias, sobre130: sobre, max: Math.round(max * 100) / 100 }));
+  assert.ok(sobre <= 0.1 * dias, `días con más de 130 % de proteína: ${sobre}/${dias}`);
 });
 
 test('generarPlan: los complementos salen marcados, del catálogo y uno por comida como máximo', () => {
@@ -391,6 +427,7 @@ test('fuzz: 200 cuestionarios al azar nunca violan restricciones, alergias ni no
     while (momentos.length < 3) momentos = [...new Set([...momentos, MOMS[Math.floor(rnd() * 6)]])];
     while (!momentosValidos(momentos)) momentos = [...new Set([...momentos, ['desayuno', 'almuerzo', 'cena'][Math.floor(rnd() * 3)]])];
     const datos = {
+      ...TERMINADO,
       objetivo: ['bajar_grasa', 'mantener', 'ganar_musculo', 'comer_sano'][Math.floor(rnd() * 4)],
       ritmo: [0.25, 0.5][Math.floor(rnd() * 2)],
       restricciones: elegir(RESTR, 0.2), alergias: elegir(ALER, 0.1), no_como: elegir(['cerdo', 'pescado'], 0.3),

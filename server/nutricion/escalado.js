@@ -5,10 +5,16 @@ const lista = v => (Array.isArray(v) ? v : []);
 
 export const TOL_COMIDA = 0.10;
 // Alimentos muy densos (frutos secos, semillas, aceites, manteca: más de 400 kcal cada 100 g) van como
-// complemento en 2 porciones como máximo por comida.
+// complemento en 2 porciones como máximo por comida (también en el rescate del piso).
 export const KCAL_DENSO = 400;
 export const MEDIAS_DENSO = 4;
+// Complementos de porción grande que no son fruta (leche, yogur, tofu, cottage: 100 g o más por porción)
+// van en 3 porciones como máximo, también en el rescate del piso (que si no llega a 6). Con 2 como tope
+// el fuzz pasa de ~22 % a ~31 % de días aproximados, así que el tope queda en 3.
+export const PORCION_GRANDE_G = 100;
 export const PISO_PROT = 0.90;
+// Techo blando de proteína: arriba del 130 % de la meta se prefieren opciones menos proteicas.
+export const TECHO_PROT = 1.30;
 // Al comparar comidas, dentro de ±5 % de la meta de kcal (la tolerancia del día) manda la proteína.
 const BANDA_PROTEINA = 0.05;
 export const BANDA_KCAL = 0.025; // el escalado agrupa el error de kcal en bandas de 2,5 % (mínimo BANDA_MIN kcal) y desempata por proteína
@@ -180,7 +186,8 @@ export function claveComida(k, p, kcalMeta, protMeta) {
   const ok = err <= TOL_COMIDA * kcalMeta && p >= PISO_PROT * protMeta ? 0 : 1;
   // Dentro de ±5 % de kcal manda la proteína; más lejos, la banda de kcal.
   const banda = err <= BANDA_PROTEINA * kcalMeta ? 0 : 1 + Math.floor(err / anchoBanda(Math.max(kcalMeta, 1)));
-  return [ok, banda, Math.round(Math.max(0, protMeta - p)), err];
+  // A igual banda, la proteína de más (arriba del TECHO_PROT de la meta) también cuenta en contra.
+  return [ok, banda, Math.round(Math.max(0, protMeta - p)), Math.round(Math.max(0, p - TECHO_PROT * protMeta)), err];
 }
 export const menor = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
 
@@ -217,7 +224,7 @@ export function escalarComida(receta, kcalMeta, protMeta, ctx) {
   const enReceta = new Set(receta.componentes.map(c => c.alimento));
   for (const a of comps) {
     if (enReceta.has(a.id)) continue;
-    const tope = a.por100.kcal > KCAL_DENSO ? Math.min(medias, MEDIAS_DENSO) : medias;
+    const tope = a.por100.kcal > KCAL_DENSO ? Math.min(medias, MEDIAS_DENSO) : (a.porcion.g >= PORCION_GRANDE_G && a.grupo !== 'frutas') ? Math.min(medias, MAX_MEDIAS) : medias;
     for (let m = 1; m <= tope; m++) {
       const g = (m * a.porcion.g) / 2;
       const x = aporte(a, g);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { aFechaLocal, diaLocal, edadDesde, fechaValida, inicioDeSemana } from '../calculos.js';
 import { normalizar } from '../normalizar.js';
 import { ALERGENOS, CARNES, GRUPOS, TAGS, etiquetasReceta } from '../nutricion/catalogo.js';
-import { HUECO, bloqueo, faltantes, generarPlan, momentosValidos, objetivos, traducirObjetivo } from '../nutricion/motor.js';
+import { HUECO, bloqueo, faltaCuestionario, faltantes, generarPlan, momentosValidos, objetivos, traducirObjetivo } from '../nutricion/motor.js';
 
 const falla = (res, status, error, extra = {}) => res.status(status).json({ error, ...extra });
 const MSG_BLOQUEO = 'Para tu caso, armá tu alimentación con un/a nutricionista matriculado/a';
@@ -64,6 +64,8 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       peso_objetivo: v => v === null || (numero(v) && v >= 20 && v <= 400) || 'El peso objetivo debe estar entre 20 y 400 kg',
       embarazo: v => typeof v === 'boolean' || 'Embarazo o lactancia debe ser sí o no',
       condicion: v => typeof v === 'boolean' || 'La condición de salud debe ser sí o no',
+      // "Armar mi plan" lo pone en true: la persona terminó el cuestionario al menos una vez.
+      completo: v => typeof v === 'boolean' || 'Completo debe ser sí o no',
     };
     for (const [k, v] of Object.entries(d)) {
       const regla = reglas[k];
@@ -100,7 +102,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const np = leerNp(persona);
     const bloq = bloqueo(perfil, np);
     const faltan = faltantes(perfil, peso_kg);
-    if (!np) faltan.push('cuestionario');
+    faltan.push(...faltaCuestionario(perfil, np));
     return {
       datos: np?.datos ?? {},
       objetivos: bloq || faltan.length ? null : objetivos(perfil, peso_kg, np),
