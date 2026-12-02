@@ -30,3 +30,45 @@
 .nutri-resumen__fila { display: grid; grid-template-columns: 9rem 1fr; gap: 8px; }
 .nutri-resumen dt { color: var(--texto-suave); font-weight: 700; }
 .nutri-resumen dd { margin: 0; }
+
+/* Hoy, semana, comida y créditos */
+.nutri-pagina { max-width: 760px; margin: 0 auto; width: 100%; }
+.nutri-meta { margin: 0; font-size: 1.4rem; font-weight: 800; }
+.nutri-agua { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--texto-suave); }
+.nutri-aviso { font-size: 0.85rem; }
+.nutri-bloqueo { margin: 0; font-weight: 700; }
+.nutri-faltan { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.nutri-desactualizado { display: grid; gap: 8px; }
+.nutri-desactualizado p { margin: 0; }
+.nutri-macros { display: grid; gap: 8px; }
+.nutri-macro { display: grid; grid-template-columns: 7.5rem 1fr 6.5rem; align-items: center; gap: 8px; font-size: 0.9rem; }
+.nutri-macro__barra { width: 100%; height: 8px; display: block; }
+.nutri-macro__valor { text-align: right; color: var(--texto-suave); }
+.nutri-comidas { display: grid; gap: 10px; }
+.nutri-comida { display: flex; align-items: center; gap: 12px; padding: 10px; text-decoration: none; color: inherit; }
+.nutri-comida .nutri-foto { width: 64px; height: 64px; }
+.nutri-comida__texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.nutri-comida__momento { font-size: 0.8rem; color: var(--texto-suave); text-transform: uppercase; letter-spacing: 0.04em; }
+.nutri-comida__items { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.85rem; color: var(--texto-suave); }
+.nutri-comida__kcal { font-weight: 800; white-space: nowrap; }
+.nutri-complemento { font-size: 0.75rem; font-weight: 700; color: var(--acento); }
+.nutri-semana { display: grid; gap: 12px; }
+.nutri-dia { display: grid; gap: 8px; align-content: start; }
+.nutri-dia__cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.nutri-dia__cabeza .bloque__titulo { text-transform: capitalize; }
+.nutri-dia__comidas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nutri-dia__enlace { display: grid; text-decoration: none; color: inherit; }
+.nutri-figura { margin: 0; display: grid; gap: 6px; }
+.nutri-foto--grande { width: 100%; height: auto; aspect-ratio: 4 / 3; max-height: 320px; border-radius: var(--radio-m); }
+.nutri-foto--grande.nutri-foto--icono { height: 200px; }
+.nutri-credito { font-size: 0.8rem; color: var(--texto-suave); }
+.nutri-ingredientes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nutri-ingredientes li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.nutri-ingrediente__nombre { font-weight: 700; min-width: 8rem; }
+.nutri-pasos { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.nutri-creditos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nutri-credito-fila { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 10px 14px; overflow-wrap: anywhere; }
+@media (min-width: 900px) {
+  .nutri-pagina:has(.nutri-semana) { max-width: var(--ancho-max); }
+  .nutri-semana { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+}

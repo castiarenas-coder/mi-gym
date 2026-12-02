@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ACENTOS, aplicarApariencia, guardarApariencia, leerApariencia, prefiereOscuro, temaEfectivo, type Apariencia, type Tema } from '../lib/apariencia'
 import { Copy, Download, Heart, Pencil, Plus, Power, RotateCcw, Save, Trash2, Upload } from 'lucide-react'
 import { useBorrarPersona, useCrearPersona, useEditarPersona, type Persona } from '../api/personas'
@@ -259,6 +260,7 @@ export function Ajustes() {
             <a href={actualizacion.data.url ?? 'https://github.com/castiarenas-coder/mi-gym/releases/latest'} target="_blank" rel="noopener noreferrer">Descargar</a>
           </p>
         )}
+        <p className="bloque__ayuda"><Link to="/ajustes/creditos-fotos">Créditos de fotos</Link></p>
         <p className="bloque__ayuda">Catálogo de ejercicios: free-exercise-db, de dominio público. Inspirado en doubtcrack/Fitness (licencia MIT).</p>
         {i?.apagable && !enAndroid && (
           cerrada ? <p className="aviso" role="status">Rumbo Fit se cerró. Ya podés cerrar esta ventana.</p> : (
