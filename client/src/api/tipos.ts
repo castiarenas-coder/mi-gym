@@ -292,3 +292,127 @@ export interface CategoriaVista {
   clases: ClaseVista[]
 }
 export interface RespuestaClases { sin_conexion: boolean; admin: boolean; categorias: CategoriaVista[] }
+
+// ---- Nutrición ----
+export type MomentoComida = 'desayuno' | 'colacion_manana' | 'almuerzo' | 'merienda' | 'cena' | 'colacion_noche'
+export type GrupoAlimento = 'cereales' | 'legumbres' | 'verduras' | 'frutas' | 'lacteos' | 'carnes' | 'huevos' | 'aceites' | 'frutos_secos' | 'azucares' | 'bebidas'
+export type EtiquetaDieta = 'vegano' | 'vegetariano' | 'sin_tacc' | 'sin_lactosa'
+export type Alergeno = 'gluten' | 'leche' | 'huevo' | 'mani' | 'frutos_secos' | 'pescado' | 'mariscos' | 'soja'
+export type Carne = 'vaca' | 'pollo' | 'cerdo' | 'pescado'
+export type ObjetivoNutri = 'bajar_grasa' | 'mantener' | 'ganar_musculo' | 'comer_sano'
+export type HuecoEntreno = 'manana' | 'mediodia' | 'tarde' | 'noche'
+
+/** Cuestionario de nutrición: el PUT lo reemplaza completo; el servidor rechaza claves desconocidas. */
+export interface DatosNutri {
+  objetivo?: ObjetivoNutri
+  ritmo?: 0 | 0.25 | 0.5
+  peso_objetivo?: number | null
+  embarazo?: boolean
+  condicion?: boolean
+  restricciones?: EtiquetaDieta[]
+  alergias?: Alergeno[]
+  no_como?: Carne[]
+  no_me_gusta?: string[]
+  disponibles?: string[]
+  momentos?: MomentoComida[]
+  tiempo?: 10 | 30 | null
+  presupuesto?: 1 | 2 | 3 | null
+  entreno?: { dias: number[]; momento?: HuecoEntreno | null }
+  agua_ml?: number | null
+  aviso_aceptado?: string | null
+  paso?: number
+}
+
+export interface ObjetivosNutri { kcal: number; prot: number; carb: number; grasa: number; agua_ml: number }
+export type MotivoBloqueo = 'menor' | 'embarazo' | 'condicion'
+
+export interface PerfilNutri {
+  datos: DatosNutri
+  objetivos: ObjetivosNutri | null
+  bloqueado: { motivo: MotivoBloqueo } | null
+  /** Qué falta para armar el plan: 'altura', 'edad', 'sexo', 'actividad', 'peso', 'momentos', 'cuestionario'... */
+  faltan: string[]
+  desactualizado: boolean
+  dias_entreno_sugeridos: number[]
+}
+
+export interface AlimentoCatalogo {
+  id: string
+  nombre: string
+  grupo: GrupoAlimento
+  por100: { kcal: number; prot: number; carb: number; grasa: number; fibra: number }
+  porcion: { texto: string; g: number }
+  paso_g: number
+  tags: EtiquetaDieta[]
+  alergenos: Alergeno[]
+  carne: Carne | null
+  costo: 1 | 2 | 3
+  basico: boolean
+  complemento?: boolean
+  fdc_id?: number
+  fuente: 'usda' | 'rotulo'
+  foto?: string
+  retirado?: boolean
+}
+
+export interface RecetaComponente { alimento: string; nombre: string; rol: 'proteina' | 'carbo' | 'grasa' | 'libre'; g_base: number; min_g: number; max_g: number }
+export interface RecetaDetalle {
+  id: string
+  nombre: string
+  momentos: MomentoComida[]
+  minutos: number
+  costo: 1 | 2 | 3
+  componentes: RecetaComponente[]
+  pasos: string[]
+  foto?: string
+  etiquetas: { tags: EtiquetaDieta[]; alergenos: Alergeno[]; costo: number; carnes: Carne[] }
+}
+
+export interface ItemComida {
+  alimento_id: string
+  nombre: string
+  g: number
+  porcion_texto: string
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  complemento?: boolean
+}
+export interface ComidaPlan {
+  momento: MomentoComida
+  receta_id: string
+  nombre: string
+  foto: string | null
+  items: ItemComida[]
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  marca: boolean
+  repetida?: boolean
+}
+export interface DiaPlan {
+  fecha: string
+  entrena: boolean
+  comidas: ComidaPlan[]
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  aproximado: boolean
+  tope?: boolean
+  avisos?: string[]
+}
+export interface PlanNutri {
+  semana: string
+  semilla: number
+  version_catalogo: number
+  objetivos: ObjetivosNutri
+  dias: DiaPlan[]
+  aflojado: string[]
+  avisos?: string[]
+  generado?: string
+}
+
+export interface CreditoFoto { id: string; autor: string; licencia: string; licencia_url: string | null; original_url: string }

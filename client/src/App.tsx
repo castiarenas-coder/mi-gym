@@ -23,7 +23,7 @@ const Rutinas = lazy(() => import('./pages/Rutinas').then(m => ({ default: m.Rut
 const Historial = lazy(() => import('./pages/Historial').then(m => ({ default: m.Historial })))
 const HistorialDetalle = lazy(() => import('./pages/Historial').then(m => ({ default: m.HistorialDetalle })))
 
-const PROXIMAS = SECCIONES.filter(s => !['/', '/ejercicios', '/rutinas', '/entrenar', '/correr', '/progreso'].includes(s.ruta))
+const PROXIMAS = SECCIONES.filter(s => !['/', '/ejercicios', '/rutinas', '/entrenar', '/correr', '/progreso', '/nutricion'].includes(s.ruta))
 
 export function App() {
   return (

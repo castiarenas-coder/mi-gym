@@ -1,4 +1,6 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, vi } from 'vitest'
 import { NOMBRE_APP } from '../lib/marca'
 import { PERSONA_YO, instalarApi, verApp } from '../test/utils'
 import { SECCIONES } from './rutas'
@@ -35,5 +37,54 @@ describe('Layout: navegación', () => {
     await screen.findByRole('navigation', { name: 'Secciones' })
     expect(within(screen.getByRole('banner')).getAllByText(NOMBRE_APP)).toHaveLength(1)
     expect(document.querySelectorAll('.marca__nombre')).toHaveLength(1)
+  })
+})
+
+function celular(esMovil: boolean) {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: esMovil && q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }))
+}
+
+describe('Layout: barra del celular y hoja "Más"', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('en el celular la barra muestra Inicio, Entrenar, Nutrición, Progreso y Más', async () => {
+    celular(true)
+    api()
+    verApp('/')
+    const nav = await screen.findByRole('navigation', { name: 'Secciones' })
+    expect(within(nav).getAllByRole('link').map(a => a.textContent)).toEqual(['Inicio', 'Entrenar', 'Nutrición', 'Progreso'])
+    expect(within(nav).getByRole('button', { name: 'Más' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('"Más" abre una hoja con Ejercicios, Rutinas, Correr y Ajustes, y Escape la cierra', async () => {
+    celular(true)
+    api()
+    verApp('/')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Más' }))
+    const hoja = screen.getByRole('dialog', { name: 'Más' })
+    expect(within(hoja).getAllByRole('link').map(a => a.textContent)).toEqual(['Ejercicios', 'Rutinas', 'Correr', 'Ajustes'])
+    expect(screen.getByRole('button', { name: 'Más' })).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Más' })).not.toBeInTheDocument()
+  })
+
+  it('elegir un enlace de la hoja la cierra', async () => {
+    celular(true)
+    api()
+    verApp('/')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Más' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Más' })).getByRole('link', { name: 'Rutinas' }))
+    expect(screen.queryByRole('dialog', { name: 'Más' })).not.toBeInTheDocument()
+  })
+
+  it('en la PC la barra lateral muestra las 7 y no hay botón Más', async () => {
+    celular(false)
+    api()
+    verApp('/')
+    const nav = await screen.findByRole('navigation', { name: 'Secciones' })
+    expect(within(nav).getAllByRole('link')).toHaveLength(7)
+    expect(screen.queryByRole('button', { name: 'Más' })).not.toBeInTheDocument()
   })
 })

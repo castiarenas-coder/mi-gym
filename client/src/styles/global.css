@@ -123,3 +123,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .historial__cuando { margin: 0; }
 .elegir-persona__titulo { font-family: var(--fuente-titulo); font-stretch: 75%; font-weight: 800; font-size: var(--t-titulo); }
 .grafico__tooltip strong { font-family: var(--fuente-titulo); font-stretch: 75%; }
+
+/* Celular: hoja "Más" sobre la barra de abajo. */
+.nav button.nav__item { background: none; border: 0; cursor: pointer; font-family: inherit; }
+.hoja { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 55%); }
+.hoja__caja {
+  position: absolute; left: 8px; right: 8px; bottom: calc(var(--alto-nav) + 8px + env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto; padding: 8px;
+  display: grid; gap: 4px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-l); box-shadow: var(--sombra);
+}
+.hoja__item { display: flex; align-items: center; gap: 12px; min-height: var(--toque); padding: 0 14px; border-radius: var(--radio-s); font-weight: 600; color: var(--texto); }
+.hoja__item:hover { background: var(--superficie-2); }
+.hoja__item[aria-current='page'] { color: var(--acento); }

@@ -14,17 +14,20 @@ const CABECERA_APP = { 'X-Mi-Gym': '1' }
 export class ErrorApi extends Error {
   estado: number
   codigo?: string
-  constructor(mensaje: string, estado: number, codigo?: string) {
+  /** Cuerpo JSON completo del error (p. ej. `motivo` o `faltan` en nutrición). */
+  cuerpo?: Record<string, unknown>
+  constructor(mensaje: string, estado: number, codigo?: string, cuerpo?: Record<string, unknown>) {
     super(mensaje)
     this.estado = estado
     this.codigo = codigo
+    this.cuerpo = cuerpo
   }
 }
 
 async function leer<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    const cuerpo = (await res.json().catch(() => null)) as { error?: string; codigo?: string } | null
-    throw new ErrorApi(cuerpo?.error ?? `Error ${res.status}`, res.status, cuerpo?.codigo)
+    const cuerpo = (await res.json().catch(() => null)) as ({ error?: string; codigo?: string } & Record<string, unknown>) | null
+    throw new ErrorApi(cuerpo?.error ?? `Error ${res.status}`, res.status, cuerpo?.codigo, cuerpo ?? undefined)
   }
   // 204 o cuerpo vacío (p. ej. un DELETE): no hay JSON que leer.
   if (res.status === 204) return undefined as T
