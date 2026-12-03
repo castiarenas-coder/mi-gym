@@ -135,6 +135,13 @@ test('cada alimento tiene compra válido', () => {
   }
 });
 
+test('una porción nunca necesita más de una unidad de compra', () => {
+  for (const a of alimentos) {
+    const c = a.compra;
+    if (c.unidad === 'u') assert.ok(a.porcion.g * c.factor <= c.g_unidad, `${a.id}: ${a.porcion.g * c.factor} g > g_unidad ${c.g_unidad}`);
+  }
+});
+
 test('valores de referencia de compra', () => {
   const por = (id) => alimentos.find(a => a.id === id).compra;
   const arroz = por('arroz-blanco');
