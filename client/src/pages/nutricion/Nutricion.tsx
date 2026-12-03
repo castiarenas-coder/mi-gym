@@ -209,7 +209,6 @@ function Hoy({ plan, semana, desactualizado, fecha, hoy, onFecha }: HoyProps) {
         <div className="acciones">
           <Link to="/nutricion/semana" className="boton">Ver la semana</Link>
           <Link to="/nutricion/compras" className="boton boton--secundario">Lista de compras</Link>
-          <Link to="/nutricion/historial" className="boton boton--secundario">Historial</Link>
           <Link to="/nutricion/cuestionario" className="boton boton--secundario">Editar mis respuestas</Link>
         </div>
       }
@@ -217,7 +216,7 @@ function Hoy({ plan, semana, desactualizado, fecha, hoy, onFecha }: HoyProps) {
   )
 }
 
-/** Interruptor "Modo detallado" (registrar en gramos) y acceso a Mis alimentos. */
+/** Interruptor "Modo detallado" (registrar en gramos) y accesos que valen en cualquier estado: Mis alimentos e Historial. */
 function Preferencias() {
   const { persona } = usePersonaActiva()
   const [detallado, setDetallado] = useState(() => modoDetallado(persona.id))
@@ -228,6 +227,7 @@ function Preferencias() {
         <span>Modo detallado</span>
       </label>
       <Link to="/nutricion/mis-alimentos" className="boton boton--secundario">Mis alimentos</Link>
+      <Link to="/nutricion/historial" className="boton boton--secundario">Historial</Link>
     </div>
   )
 }

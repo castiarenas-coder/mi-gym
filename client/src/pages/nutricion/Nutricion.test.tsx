@@ -555,6 +555,35 @@ describe('Nutrición: registro sin plan', () => {
   })
 })
 
+describe('Nutrición: historial siempre a mano', () => {
+  const casos: [string, PerfilNutri][] = [
+    ['bloqueada', perfil({ bloqueado: { motivo: 'condicion' }, objetivos: null })],
+    ['sin cuestionario', perfil({ datos: {}, objetivos: null, faltan: ['cuestionario'] })],
+    ['con datos incompletos', perfil({ objetivos: null, faltan: ['altura', 'peso'] })],
+  ]
+  it.each(casos)('persona %s: ve el enlace a Historial y no el de compras', async (_n, p) => {
+    api({ perfil: p, registro: f => regDia([], { fecha: f, objetivos: null }) })
+    verApp('/nutricion')
+    expect(await screen.findByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/nutricion/historial')
+    expect(screen.queryByRole('link', { name: 'Lista de compras' })).toBeNull()
+  })
+
+  it('el plan responde 409 (bloqueo): igual ve Historial', async () => {
+    api({ plan: json(409, { error: 'bloqueado', motivo: 'condicion' }) })
+    verApp('/nutricion')
+    expect(await screen.findByText(BLOQUEO)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Historial' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Lista de compras' })).toBeNull()
+  })
+
+  it('con plan, el enlace aparece una sola vez junto a la lista de compras', async () => {
+    api()
+    verApp('/nutricion')
+    expect(await screen.findByRole('link', { name: 'Lista de compras' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Historial' })).toHaveLength(1)
+  })
+})
+
 describe('Nutrición: diálogo de cambio', () => {
   it('mientras se elige una opción la casilla de la página queda deshabilitada y al cerrar vuelve el foco a "Cambiar"', async () => {
     let soltar!: () => void
