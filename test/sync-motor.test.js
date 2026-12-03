@@ -431,7 +431,7 @@ test('un error transitorio (base ocupada) aborta la vuelta sin cuarentena ni ava
   });
   await assert.rejects(sincronizar(proxy, remoto, {}), /locked/);
   assert.equal(estado(B, 'cursor'), null);
-  assert.deepEqual(JSON.parse(estado(B, 'rechazados') ?? '{}'), {});
+  assert.equal(estado(B, 'rechazados'), null);
   assert.equal(n(B, 'SELECT COUNT(*) n FROM personas'), 1, 'la página entera se deshizo');
   ocupada = false;
   const r = await sincronizar(B, remoto, {});

@@ -12,7 +12,8 @@ const corteDb = (db) => db.prepare(`SELECT MAX(strftime('%Y-%m-%dT%H:%M:%fZ','no
   SELECT MAX(actualizado) a FROM personas UNION ALL SELECT MAX(actualizado) FROM rutinas UNION ALL SELECT MAX(actualizado) FROM sesiones
   UNION ALL SELECT MAX(actualizado) FROM medidas UNION ALL SELECT MAX(actualizado) FROM perfil UNION ALL SELECT MAX(actualizado) FROM favoritos
   UNION ALL SELECT MAX(actualizado) FROM carreras UNION ALL SELECT MAX(actualizado) FROM mis_clases_categorias
-  UNION ALL SELECT MAX(actualizado) FROM mis_clases)), '')) t`).get().t;
+  UNION ALL SELECT MAX(actualizado) FROM mis_clases UNION ALL SELECT MAX(actualizado) FROM nutricion_alimentos_propios
+  UNION ALL SELECT MAX(actualizado) FROM nutricion_registro)), '')) t`).get().t;
 const esperar = (ms = 5) => { const t = Date.now() + ms; while (Date.now() < t); };
 
 function base() {
@@ -1177,4 +1178,77 @@ test('una comida con fecha, kcal u origen inválidos o un alimento propio invál
     assert.throws(() => aplicarDocumento(b, { ...al, datos }), /alimento/);
   assert.equal(registros(b).length, 0);
   assert.equal(alimentos(b).length, 0);
+});
+
+// ---------- nutrición: la clave pm| sigue a la persona (unificar y alias) ----------
+
+function dosPersonasConComidas() {
+  const db = base();
+  db.exec("INSERT INTO personas (nombre, color, creada) VALUES ('Ori', '#fff', 'x'), ('Des', '#fff', 'x')");
+  const [o, d] = ['Ori', 'Des'].map(n => db.prepare('SELECT id, uid FROM personas WHERE nombre = ?').get(n));
+  const ins = db.prepare(`INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, nombre, kcal, actualizado)
+    VALUES (?, ?, ?, ?, 'plan', ?, ?, ?)`);
+  return { db, o, d, ins };
+}
+
+test('al unificar con la misma comida del plan en las dos personas queda una fila, gana la más nueva y la clave vieja deja lápida', () => {
+  for (const [marcaOrigen, marcaDestino, kcal] of [['2026-05-02T00:00:00.000Z', '2026-05-01T00:00:00.000Z', 111], ['2026-05-01T00:00:00.000Z', '2026-05-02T00:00:00.000Z', 222]]) {
+    const { db, o, d, ins } = dosPersonasConComidas();
+    ins.run(`pm|${o.uid}|2026-12-03|almuerzo`, o.id, '2026-12-03', 'almuerzo', 'Del origen', 111, marcaOrigen);
+    ins.run(`pm|${d.uid}|2026-12-03|almuerzo`, d.id, '2026-12-03', 'almuerzo', 'Del destino', 222, marcaDestino);
+    ins.run(`pm|${o.uid}|2026-12-03|cena`, o.id, '2026-12-03', 'cena', 'Cena', 300, marcaOrigen);
+    fusionarPersona(db, o.id, d.id);
+    const f = filas(db, 'SELECT uid, persona_id, kcal, momento FROM nutricion_registro ORDER BY uid');
+    assert.deepEqual(f.map(r => r.uid), [`pm|${d.uid}|2026-12-03|almuerzo`, `pm|${d.uid}|2026-12-03|cena`]);
+    assert.ok(f.every(r => r.persona_id === d.id));
+    assert.equal(f.find(r => r.momento === 'almuerzo').kcal, kcal);
+    const lapidas = filas(db, "SELECT clave, por_alias FROM sync_borrados WHERE tipo = 'comida' ORDER BY clave");
+    assert.deepEqual(lapidas.map(l => l.clave).sort(), [`pm|${o.uid}|2026-12-03|almuerzo`, `pm|${o.uid}|2026-12-03|cena`].sort());
+    assert.ok(lapidas.every(l => l.por_alias === 1));
+    // la lápida vieja es anterior a la fila nueva: la fila nueva sube y no la borra
+    for (const r of filas(db, 'SELECT actualizado FROM nutricion_registro')) assert.ok(r.actualizado > '2026-05-02T00:00:00.000Z');
+  }
+});
+
+test('el receptor de un alias mueve la comida pm| conservando su marca, sin lápida, y la encola para subir', () => {
+  const { db, o, d, ins } = dosPersonasConComidas();
+  ins.run(`pm|${o.uid}|2026-12-03|almuerzo`, o.id, '2026-12-03', 'almuerzo', 'X', 111, '2026-05-02T00:00:00.000Z');
+  fusionarPersona(db, o.id, d.id, { receptor: true });
+  const f = filas(db, 'SELECT uid, actualizado FROM nutricion_registro');
+  assert.deepEqual(f, [{ uid: `pm|${d.uid}|2026-12-03|almuerzo`, actualizado: '2026-05-02T00:00:00.000Z' }]);
+  assert.equal(filas(db, "SELECT 1 FROM sync_borrados WHERE tipo = 'comida'").length, 0);
+  const cola = JSON.parse(db.prepare("SELECT valor FROM sync_estado WHERE clave = 'resubir'").get().valor);
+  assert.ok(cola.includes(`comida|pm|${d.uid}|2026-12-03|almuerzo`));
+});
+
+function conAliasPm() {
+  const a = conRegistro();
+  const ana = uidPersona(a, 'Ana');
+  const b = base();
+  b.prepare("INSERT INTO personas (uid, nombre, color, creada) VALUES (?, 'Ana', '#fff', 'x')").run(CONSERVADA);
+  registrarAlias(b, ana, CONSERVADA, '2026-06-01T00:00:00.000Z', { nombre: 'Ana', color: '#fff', avatar: '', creada: 'x' });
+  const clave = `pm|${ana}|2026-12-03|almuerzo`;
+  const doc = { ...docs(a, 'comida').find(x => x.datos.origen === 'plan'), clave, actualizado: '2026-07-01T00:00:00.000Z' };
+  return { b, ana, clave, doc };
+}
+
+test('una comida pm| de una persona unificada se aplica con la clave de la conservada y lápida de la vieja', () => {
+  const { b, ana, clave, doc } = conAliasPm();
+  assert.equal(aplicarDocumento(b, doc), 'degradado');
+  const nueva = `pm|${CONSERVADA}|2026-12-03|almuerzo`;
+  assert.deepEqual(registros(b).map(r => [r.uid, r.p]), [[nueva, CONSERVADA]]);
+  assert.ok(registros(b)[0].actualizado > doc.actualizado, 'se re-estampa');
+  assert.deepEqual(docs(b, 'comida').map(x => x.clave), [nueva]);
+  assert.deepEqual(filas(b, "SELECT clave, por_alias FROM sync_borrados WHERE tipo = 'comida'"), [{ clave, por_alias: 1 }]);
+  assert.ok(clave.includes(ana));
+});
+
+test('un borrado de una comida pm| con la clave de la persona unificada borra la fila de la conservada', () => {
+  const { b, clave, doc } = conAliasPm();
+  aplicarDocumento(b, doc);
+  const T = '2099-01-01T00:00:00.000Z';
+  assert.equal(aplicarDocumento(b, { tipo: 'comida', clave, actualizado: T, borrado: true, datos: null }), 'degradado');
+  assert.equal(registros(b).length, 0);
+  const l = filas(b, "SELECT clave FROM sync_borrados WHERE tipo = 'comida' AND clave = ?", `pm|${CONSERVADA}|2026-12-03|almuerzo`);
+  assert.equal(l.length, 1);
 });

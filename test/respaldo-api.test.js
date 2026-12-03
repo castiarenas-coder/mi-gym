@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { servidorDePrueba } from './helpers.js';
-import { openDb } from '../server/db.js';
+import { DatabaseSync } from 'node:sqlite';
+import { openDb, migrar, MIGRACIONES, versionActual } from '../server/db.js';
 import { exportarDatos, importarDatos } from '../server/respaldo.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migym-resp-'));
@@ -247,6 +248,11 @@ test('el respaldo incluye y restaura el registro de nutrición y los alimentos p
   s.db.prepare("INSERT INTO nutricion_alimentos_propios (persona_id, nombre, kcal) VALUES (1, 'Mate', 120)").run();
   s.db.prepare(`INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, nombre, kcal)
     VALUES ('pm|u|2026-11-25|almuerzo', 1, '2026-11-25', 'almuerzo', 'plan', 'Pollo', 500)`).run();
+  const antes = {
+    alimentos: s.db.prepare('SELECT uid, actualizado FROM nutricion_alimentos_propios').all().map(f => ({ ...f })),
+    registro: s.db.prepare('SELECT uid, actualizado FROM nutricion_registro').all().map(f => ({ ...f })),
+  };
+  assert.match(antes.alimentos[0].uid, /^[0-9a-f-]{36}$/);
   const archivo = (await pedir('/api/respaldo/exportar')).json;
   assert.equal(archivo.nutricion_alimentos_propios.length, 1);
   assert.equal(archivo.nutricion_registro.length, 1);
@@ -255,6 +261,8 @@ test('el respaldo incluye y restaura el registro de nutrición y los alimentos p
   assert.equal(r.status, 200);
   assert.equal(s.db.prepare('SELECT nombre FROM nutricion_alimentos_propios').get().nombre, 'Mate');
   assert.equal(s.db.prepare('SELECT uid, kcal FROM nutricion_registro').get().uid, 'pm|u|2026-11-25|almuerzo');
+  assert.deepEqual(s.db.prepare('SELECT uid, actualizado FROM nutricion_alimentos_propios').all().map(f => ({ ...f })), antes.alimentos);
+  assert.deepEqual(s.db.prepare('SELECT uid, actualizado FROM nutricion_registro').all().map(f => ({ ...f })), antes.registro);
 });
 
 test('un respaldo sin las tablas de registro se restaura con ellas vacías', async () => {
@@ -262,6 +270,21 @@ test('un respaldo sin las tablas de registro se restaura con ellas vacías', asy
   delete archivo.nutricion_alimentos_propios;
   delete archivo.nutricion_registro;
   const r = await pedir('/api/respaldo/importar', { method: 'POST', body: archivo });
+  assert.equal(r.status, 200);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_alimentos_propios').get().n, 0);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_registro').get().n, 0);
+});
+
+test('restaurar un respaldo .db que quedó en la versión 9 deja las tablas de registro vacías', async () => {
+  s.db.prepare("INSERT INTO nutricion_alimentos_propios (persona_id, nombre, kcal) VALUES (1, 'Mate', 120)").run();
+  s.db.prepare("INSERT INTO nutricion_registro (persona_id, fecha, origen, nombre, kcal) VALUES (1, '2026-11-25', 'propio', 'Mate', 50)").run();
+  fs.mkdirSync(backupsDir, { recursive: true });
+  const viejo = new DatabaseSync(path.join(backupsDir, 'mi_gym-v9-prueba.db'));
+  viejo.exec('PRAGMA foreign_keys = ON');
+  migrar(viejo, MIGRACIONES.filter(m => m.version <= 9));
+  assert.equal(versionActual(viejo), 9);
+  viejo.close();
+  const r = await pedir('/api/respaldo/restaurar', { method: 'POST', body: { archivo: 'mi_gym-v9-prueba.db' } });
   assert.equal(r.status, 200);
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_alimentos_propios').get().n, 0);
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_registro').get().n, 0);

@@ -72,6 +72,9 @@ const leerNutriPlan = (c) => doc('nutri_plan', `${c.persona_uid}|${c.semana}`, c
 
 // Registro de nutrición: alimentos libres y comidas registradas, ambos con uid propio. El de las comidas del plan es fijo
 // (`pm|<uid persona>|<fecha>|<momento>`), no un UUID: dos equipos que tildan la misma comida llegan a un solo documento.
+// La clave de una comida del plan nombra a la persona: `pm|<uid persona>|<fecha>|<momento>` (clave natural que sigue a la persona).
+const clavePm = (uid, resto) => `pm|${uid}|${resto}`;
+const partesPm = (clave) => { const m = /^pm\|([^|]+)\|(.*)$/s.exec(clave); return m ? { uid: m[1], resto: m[2] } : null; };
 const COLUMNAS_COMIDA = ['fecha', 'momento', 'origen', 'semana', 'receta_id', 'alimento_id', 'propio_uid', 'nombre', 'cantidad', 'unidad',
   'gramos', 'kcal', 'prot', 'carb', 'grasa', 'ml', 'reemplaza'];
 const COLUMNAS_ALIMENTO = ['nombre', 'porcion_texto', 'porcion_g', 'kcal', 'prot', 'carb', 'grasa'];
@@ -632,9 +635,9 @@ function despachar(db, d) {
         if (d.actualizado < alias.actualizado) return 'ignorado'; // con la misma marca gana el borrado, como en la nube
         db.prepare('DELETE FROM sync_alias WHERE origen = ?').run(d.clave);
       }
-    } else if (!d.datos?.por_alias && (d.tipo === 'medida' || d.tipo === 'perfil' || d.tipo === 'favorito' || d.tipo === 'nutri_perfil' || d.tipo === 'nutri_plan')) {
+    } else if (!d.datos?.por_alias && (d.tipo === 'medida' || d.tipo === 'perfil' || d.tipo === 'favorito' || d.tipo === 'nutri_perfil' || d.tipo === 'nutri_plan' || (d.tipo === 'comida' && partesPm(d.clave)))) {
       // (Las lápidas por_alias son las que deja unificar al mover un documento de clave: no son un borrado del usuario.)
-      const [uid, resto] = d.clave.split(/\|(.*)/s);
+      const [uid, resto] = d.tipo === 'comida' ? Object.values(partesPm(d.clave)) : d.clave.split(/\|(.*)/s);
       const destino = resolverAlias(db, uid);
       if (destino !== uid) return borrarHijoDeAlias(db, d, destino, resto);
     }
@@ -804,6 +807,32 @@ export function fusionarPersona(db, origenId, destinoId, { receptor = false } = 
   const categoriasClases = db.prepare('SELECT id FROM mis_clases_categorias WHERE persona_id = ?').all(origenId).map(r => r.id);
   const clasesPropias = db.prepare('SELECT id FROM mis_clases WHERE persona_id = ?').all(origenId).map(r => r.id);
   const alimentosPropios = db.prepare('SELECT id FROM nutricion_alimentos_propios WHERE persona_id = ?').all(origenId).map(r => r.id);
+  // Las comidas del plan (`pm|<uid persona>|...`) cambian de clave con la persona, como una clave natural: si el destino ya tiene la
+  // suya gana la más nueva y queda una sola fila.
+  for (const c of db.prepare('SELECT * FROM nutricion_registro WHERE persona_id = ?').all(origenId)) {
+    const pm = partesPm(c.uid);
+    if (!pm || pm.uid !== origenUid) continue;
+    const nueva = clavePm(destinoUid, pm.resto);
+    const previa = db.prepare('SELECT id, actualizado FROM nutricion_registro WHERE uid = ?').get(nueva);
+    const piso = mayorDe(t, masUno(db, c.actualizado), previa && masUno(db, previa.actualizado));
+    const gana = !previa || c.actualizado > previa.actualizado;
+    let destinoFila = previa?.id;
+    if (!previa) {
+      db.prepare('UPDATE nutricion_registro SET uid = ?, persona_id = ? WHERE id = ?').run(nueva, destinoId, c.id);
+      destinoFila = c.id;
+    } else {
+      if (gana) db.prepare(`UPDATE nutricion_registro SET persona_id = ?, ${COLUMNAS_COMIDA.map(k => `${k} = ?`).join(', ')} WHERE id = ?`)
+        .run(destinoId, ...COLUMNAS_COMIDA.map(k => nulo(c[k])), previa.id);
+      db.prepare('DELETE FROM nutricion_registro WHERE id = ?').run(c.id);
+    }
+    if (receptor && gana) aSubir.push(`comida|${nueva}`);
+    if (gana || (previa && !receptor)) estampar('nutricion_registro', 'id = ?', [destinoFila], c.actualizado, piso);
+    // (si la fila solo cambió de uid no hay baja que deje lápida: se asienta acá)
+    if (receptor) quitarLapida(db, 'comida', c.uid);
+    else db.prepare(`INSERT INTO sync_borrados (tipo, clave, fecha, por_alias) VALUES ('comida', ?, ?, 1)
+      ON CONFLICT (tipo, clave) DO UPDATE SET fecha = MAX(fecha, excluded.fecha), por_alias = 1`).run(c.uid, piso);
+    tocado++;
+  }
   const comidas = db.prepare('SELECT id FROM nutricion_registro WHERE persona_id = ?').all(origenId).map(r => r.id);
   db.prepare('UPDATE carreras SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   db.prepare('UPDATE mis_clases_categorias SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
@@ -946,7 +975,8 @@ function aplicarHijoDeAlias(db, d, destino) {
   const clave = d.tipo === 'medida' ? `${destino}|${x.fecha}`
     : d.tipo === 'perfil' || d.tipo === 'nutri_perfil' ? destino
       : d.tipo === 'favorito' ? `${destino}|${x.ejercicio_id}`
-        : d.tipo === 'nutri_plan' ? `${destino}|${x.semana}` : d.clave;
+        : d.tipo === 'nutri_plan' ? `${destino}|${x.semana}`
+          : d.tipo === 'comida' && partesPm(d.clave)?.uid === d.datos.persona ? clavePm(destino, partesPm(d.clave).resto) : d.clave;
   const res = aplicarComun(db, { ...d, clave, datos: x });
   if (res !== 'aplicado' && res !== 'degradado') return res;
   const t = ahoraDespues(db, d.actualizado);
@@ -958,7 +988,7 @@ function aplicarHijoDeAlias(db, d, destino) {
   else if (d.tipo === 'clase_categoria') db.prepare('UPDATE mis_clases_categorias SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'clase') db.prepare('UPDATE mis_clases SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'alimento_propio') db.prepare('UPDATE nutricion_alimentos_propios SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
-  else if (d.tipo === 'comida') db.prepare('UPDATE nutricion_registro SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
+  else if (d.tipo === 'comida') db.prepare('UPDATE nutricion_registro SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(tFila, clave);
   else if (d.tipo === 'medida') db.prepare('UPDATE medidas SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND fecha = ?').run(tFila, pid, x.fecha);
   else if (d.tipo === 'perfil') db.prepare('UPDATE perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
   else if (d.tipo === 'nutri_perfil') db.prepare('UPDATE nutricion_perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
@@ -971,7 +1001,7 @@ function aplicarHijoDeAlias(db, d, destino) {
 // Borrado (de una medida, perfil o favorito) con la clave de una persona unificada: se traduce a la clave de la conservada.
 // Si es más nuevo que lo local, borra y deja lápida (más nueva) de la clave nueva para que se propague.
 function borrarHijoDeAlias(db, d, destino, resto) {
-  const clave = d.tipo === 'perfil' || d.tipo === 'nutri_perfil' ? destino : `${destino}|${resto}`;
+  const clave = d.tipo === 'perfil' || d.tipo === 'nutri_perfil' ? destino : d.tipo === 'comida' ? clavePm(destino, resto) : `${destino}|${resto}`;
   const res = aplicarComun(db, { ...d, clave });
   if (res !== 'aplicado') return res;
   db.prepare('INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha) VALUES (?, ?, ?)').run(d.tipo, clave, ahoraDespues(db, d.actualizado));
