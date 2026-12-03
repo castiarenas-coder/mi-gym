@@ -5,9 +5,15 @@ import { escalar } from './motor.js';
 const r1 = v => Math.round(v * 10) / 10;
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
+/** Topes por registro: más que esto es casi seguro un error de tipeo. */
+export const MAX_G = 3000;
+export const MAX_PORCIONES = 20;
+
 function validar(cantidad, unidad) {
   if (typeof cantidad !== 'number' || !Number.isFinite(cantidad) || !(cantidad > 0)) throw new Error('Cantidad inválida');
   if (unidad !== 'g' && unidad !== 'porcion') throw new Error('Unidad inválida');
+  if (unidad === 'g' && cantidad > MAX_G) throw new Error(`La cantidad no puede pasar de ${MAX_G} g`);
+  if (unidad === 'porcion' && cantidad > MAX_PORCIONES) throw new Error(`La cantidad no puede pasar de ${MAX_PORCIONES} porciones`);
 }
 
 export const uidPlan = (uidPersona, fecha, momento) => `pm|${uidPersona}|${fecha}|${momento}`;

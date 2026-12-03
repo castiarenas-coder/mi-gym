@@ -229,10 +229,26 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       ON CONFLICT (uid) DO UPDATE SET ${cols.slice(2).map(c => `${c} = excluded.${c}`).join(', ')}`).run(fila);
     return leerRegistro(v.uid, persona);
   };
+  /**
+   * Si la persona puede ver su plan: misma regla que GET /planes (no bloqueada y cuestionario completo).
+   * Devuelve null si puede, o la respuesta de error (409 bloqueo / 400 faltan) que corresponde.
+   */
+  function planNoVisible(persona) {
+    const { perfil } = perfilYPeso(persona);
+    const np = leerNp(persona);
+    const bloq = bloqueo(perfil, np);
+    if (bloq) return [409, MSG_BLOQUEO, { motivo: bloq.motivo }];
+    const faltaQ = faltaCuestionario(perfil, np);
+    if (faltaQ.length) return [400, MSG_FALTAN, { faltan: faltaQ }];
+    return null;
+  }
+  // Comidas del plan de ese día, solo si la persona puede ver el plan.
+  const comidasVisibles = (persona, fecha) => (planNoVisible(persona) ? null : comidasDelPlan(persona, fecha));
   const salidaRegistro = (r, comidas) => {
     const { semana, fecha, ...resto } = r;
     let version_anterior = false;
-    if (r.origen === 'plan' || r.origen === 'cambio') {
+    // Sin plan visible (o sin plan ese día) no hay contra qué comparar: nunca es "versión anterior".
+    if (comidas && (r.origen === 'plan' || r.origen === 'cambio')) {
       const actual = comidas?.find(c => c.momento === r.momento)?.receta_id ?? null;
       version_anterior = actual !== (r.origen === 'plan' ? r.receta_id : r.reemplaza);
     }
@@ -243,7 +259,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const fecha = req.query.fecha ?? aFechaLocal(ahora());
     const e = fechaDeRegistro(fecha);
     if (e) return falla(res, 400, e);
-    const comidas = comidasDelPlan(req.persona, fecha);
+    const comidas = comidasVisibles(req.persona, fecha);
     const filas = db.prepare(`SELECT ${COLS_REG} FROM nutricion_registro WHERE persona_id = ? AND fecha = ? ORDER BY id`).all(req.persona, fecha);
     const { perfil, peso_kg } = perfilYPeso(req.persona);
     const np = leerNp(req.persona);
@@ -266,6 +282,8 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
         if (!numero(b.ml) || b.ml < ML_MIN || b.ml > ML_MAX) return falla(res, 400, MSG_AGUA);
         v = { ...base, uid: randomUUID(), origen: 'agua', nombre: 'Agua', ml: b.ml, kcal: 0, prot: 0, carb: 0, grasa: 0 };
       } else if (b.origen === 'plan' || b.origen === 'cambio') {
+        const oculto = planNoVisible(req.persona);
+        if (oculto) return falla(res, ...oculto);
         if (typeof b.momento !== 'string') return falla(res, 400, 'Falta el momento de la comida');
         const comida = comidasDelPlan(req.persona, b.fecha)?.find(c => c.momento === b.momento);
         if (!comida) return falla(res, 400, 'Esa comida no está en tu plan');
@@ -298,7 +316,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     } catch (err) { return falla(res, 400, err.message); }
     const r = guardar(req.persona, v);
     avisar();
-    res.status(201).json(salidaRegistro(r, comidasDelPlan(req.persona, r.fecha)));
+    res.status(201).json(salidaRegistro(r, comidasVisibles(req.persona, r.fecha)));
   });
 
   router.patch('/registro/:uid', (req, res) => {
@@ -325,7 +343,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       .run({ ...cambios, uid: r.uid, persona_id: req.persona });
     avisar();
     const nuevo = leerRegistro(r.uid, req.persona);
-    res.json(salidaRegistro(nuevo, comidasDelPlan(req.persona, nuevo.fecha)));
+    res.json(salidaRegistro(nuevo, comidasVisibles(req.persona, nuevo.fecha)));
   });
 
   router.delete('/registro/:uid', (req, res) => {
@@ -342,10 +360,9 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const e = fechaDeRegistro(fecha);
     if (e) return falla(res, 400, e);
     if (typeof momento !== 'string' || !ORDEN.includes(momento)) return falla(res, 400, 'El momento no es válido');
-    const { perfil } = perfilYPeso(req.persona);
+    const oculto = planNoVisible(req.persona);
+    if (oculto) return falla(res, ...oculto);
     const np = leerNp(req.persona);
-    const bloq = bloqueo(perfil, np);
-    if (bloq) return falla(res, 409, MSG_BLOQUEO, { motivo: bloq.motivo });
     const fila = leerPlan(req.persona, semana);
     const dia = fila ? JSON.parse(fila.contenido).dias.find(d => d.fecha === fecha) : null;
     const comida = dia?.comidas.find(c => c.momento === momento);

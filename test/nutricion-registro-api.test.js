@@ -401,3 +401,67 @@ test('cambios: otra persona no ve el plan ajeno (404)', async () => {
   assert.equal((await cambios(a, c.momento)).status, 200);
   assert.equal((await cambios(b, c.momento)).status, 404);
 });
+
+// ---- El plan solo se muestra si la persona puede verlo (misma regla que GET /planes) ----
+test('persona con plan que después queda bloqueada: no recibe el plan ni puede tildar ni cambiar', async () => {
+  const id = await persona('LuegoBloq');
+  const c = (await diaPlan(id)).comidas[0];
+  const t = (await post(id, { origen: 'plan', momento: c.momento })).json;
+  assert.equal((await api(id, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, embarazo: true } } })).status, 200);
+  const g = (await registro(id)).json;
+  assert.equal(g.plan_del_dia, null);
+  assert.equal(g.objetivos, null);
+  assert.equal(g.items.length, 1);
+  assert.equal(g.items[0].uid, t.uid);
+  assert.equal(g.items[0].version_anterior, false);
+  for (const body of [{ origen: 'plan', momento: c.momento }, { origen: 'cambio', momento: c.momento, receta_id: 'cualquiera' }]) {
+    const r = await post(id, body);
+    assert.equal(r.status, 409, body.origen);
+    assert.match(r.json.error, /nutricionista/);
+    assert.equal(r.json.nombre, undefined);
+    assert.equal(r.json.kcal, undefined);
+  }
+  // registrar alimentos sigue andando
+  assert.equal((await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 100, unidad: 'g' })).status, 201);
+});
+
+test('persona con plan cuyo cuestionario deja de estar completo: sin plan, 400 al tildar, cambiar y pedir cambios', async () => {
+  const id = await persona('LuegoIncompleta');
+  const c = (await diaPlan(id)).comidas[0];
+  assert.equal((await api(id, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, completo: false } } })).status, 200);
+  const g = (await registro(id)).json;
+  assert.equal(g.plan_del_dia, null);
+  for (const body of [{ origen: 'plan', momento: c.momento }, { origen: 'cambio', momento: c.momento, receta_id: 'cualquiera' }]) {
+    const r = await post(id, body);
+    assert.equal(r.status, 400, body.origen);
+    assert.equal(r.json.error, 'Faltan datos para armar tu plan');
+    assert.deepEqual(r.json.faltan, ['cuestionario']);
+  }
+  const ca = await cambios(id, c.momento);
+  assert.equal(ca.status, 400);
+  assert.equal(ca.json.error, 'Faltan datos para armar tu plan');
+  assert.equal(ca.json.opciones, undefined);
+});
+
+test('cantidad máxima: 3000 g y 20 porciones (POST y PATCH)', async () => {
+  const id = await persona('Topes', { plan: false });
+  assert.equal((await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 3000, unidad: 'g' })).status, 201);
+  assert.equal((await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 20, unidad: 'porcion' })).status, 201);
+  let r = await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 3001, unidad: 'g' });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'La cantidad no puede pasar de 3000 g');
+  r = await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 21, unidad: 'porcion' });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'La cantidad no puede pasar de 20 porciones');
+  const p = (await api(id, '/propios', { method: 'POST', body: { nombre: 'Barrita', porcion_g: 40, kcal: 150 } })).json;
+  assert.equal((await post(id, { origen: 'propio', propio_uid: p.uid, cantidad: 21, unidad: 'porcion' })).status, 400);
+  const a = (await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 100, unidad: 'g' })).json;
+  r = await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: { cantidad: 3001 } });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'La cantidad no puede pasar de 3000 g');
+  assert.equal((await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: { cantidad: 3000 } })).status, 200);
+  const b = (await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 1, unidad: 'porcion' })).json;
+  r = await api(id, `/registro/${b.uid}`, { method: 'PATCH', body: { cantidad: 21 } });
+  assert.equal(r.status, 400);
+  assert.equal(r.json.error, 'La cantidad no puede pasar de 20 porciones');
+});
