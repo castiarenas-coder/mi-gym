@@ -154,6 +154,7 @@ describe('Nutrición: hoy', () => {
     expect(within(enlace).getByText(/500 kcal/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver la semana' })).toHaveAttribute('href', '/nutricion/semana')
     expect(screen.getByRole('link', { name: 'Lista de compras' })).toHaveAttribute('href', '/nutricion/compras')
+    expect(screen.getByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/nutricion/historial')
     expect(screen.getByRole('link', { name: 'Editar mis respuestas' })).toBeInTheDocument()
     expect(screen.getByText(AVISO)).toBeInTheDocument()
   })

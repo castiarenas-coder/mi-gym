@@ -209,6 +209,7 @@ function Hoy({ plan, semana, desactualizado, fecha, hoy, onFecha }: HoyProps) {
         <div className="acciones">
           <Link to="/nutricion/semana" className="boton">Ver la semana</Link>
           <Link to="/nutricion/compras" className="boton boton--secundario">Lista de compras</Link>
+          <Link to="/nutricion/historial" className="boton boton--secundario">Historial</Link>
           <Link to="/nutricion/cuestionario" className="boton boton--secundario">Editar mis respuestas</Link>
         </div>
       }

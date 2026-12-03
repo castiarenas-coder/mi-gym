@@ -499,3 +499,21 @@ export type NuevoRegistro =
   | { fecha: string; origen: 'alimento'; alimento_id: string; cantidad: number; unidad: string; momento?: MomentoComida }
   | { fecha: string; origen: 'propio'; propio_uid: string; cantidad: number; unidad: string; momento?: MomentoComida }
   | { fecha: string; origen: 'agua'; ml: number }
+export interface DiaHistorial {
+  fecha: string
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  ml: number
+  anotado: boolean
+  futuro: boolean
+}
+export interface SemanaHistorial {
+  semana: string
+  meta: { kcal: number; prot: number } | null
+  dias: DiaHistorial[]
+  dias_anotados: number
+  dias_pasados: number
+  promedio: { kcal: number; prot: number } | null
+}

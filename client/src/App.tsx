@@ -20,6 +20,7 @@ const Ejercicios = lazy(() => import('./pages/Ejercicios').then(m => ({ default:
 const Nutricion = lazy(() => import('./pages/nutricion/Nutricion').then(m => ({ default: m.Nutricion })))
 const Semana = lazy(() => import('./pages/nutricion/Semana').then(m => ({ default: m.Semana })))
 const Compras = lazy(() => import('./pages/nutricion/Compras').then(m => ({ default: m.Compras })))
+const HistorialNutri = lazy(() => import('./pages/nutricion/Historial').then(m => ({ default: m.Historial })))
 const Comida = lazy(() => import('./pages/nutricion/Comida').then(m => ({ default: m.Comida })))
 const Creditos = lazy(() => import('./pages/nutricion/Creditos').then(m => ({ default: m.Creditos })))
 const Cuestionario = lazy(() => import('./pages/nutricion/Cuestionario').then(m => ({ default: m.Cuestionario })))
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/nutricion/semana" element={<Semana />} />
         <Route path="/nutricion/comida/:semana/:fecha/:momento" element={<Comida />} />
         <Route path="/nutricion/compras" element={<Compras />} />
+        <Route path="/nutricion/historial" element={<HistorialNutri />} />
         <Route path="/nutricion/registrar" element={<Registrar />} />
         <Route path="/nutricion/mis-alimentos" element={<MisAlimentos />} />
         <Route path="/ajustes/creditos-fotos" element={<Creditos />} />

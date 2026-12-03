@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, enviar } from './cliente'
-import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, ListaCompras, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
+import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, ListaCompras, SemanaHistorial, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
 
 const dos = (n: number) => String(n).padStart(2, '0')
 
@@ -165,3 +165,14 @@ export function useCompras(semana: string, desde: string) {
     retry: false,
   })
 }
+
+/** Resumen por semana (la más nueva primero) de lo que se anotó. */
+export function useHistorial(semanas = 8) {
+  return useQuery({
+    queryKey: ['nutricion', 'historial', semanas],
+    queryFn: () => api<{ semanas: SemanaHistorial[] }>(`/nutricion/historial?semanas=${semanas}`),
+  })
+}
+
+/** Descarga del registro completo en CSV (el servidor lo manda como adjunto). */
+export const urlExportarRegistro = (personaId: number) => `/api/nutricion/registro/exportar?persona=${personaId}`
