@@ -5,7 +5,8 @@ import { ErrorApi } from '../../api/cliente'
 import type { ListaCompras } from '../../api/tipos'
 import { usePersonaActiva } from '../../app/PersonaContext'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
-import { hoyLocal } from '../../lib/formato'
+import { aFecha } from '../../lib/formato'
+import { useHoy } from './useHoy'
 import { borrarTildes, guardarTildes, leerTildes } from './tildesCompras'
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
@@ -62,12 +63,13 @@ function Lista({ lista, personaId }: { lista: ListaCompras; personaId: number })
 export function Compras() {
   const { persona } = usePersonaActiva()
   const [params] = useSearchParams()
-  const actualLunes = lunesDe(new Date())
+  const hoy = useHoy()
+  const actualLunes = lunesDe(aFecha(hoy))
   const pedida = params.get('semana')
   const semana = pedida && FECHA.test(pedida) ? pedida : actualLunes
   const actual = semana === actualLunes
   const [todaLaSemana, setTodaLaSemana] = useState(false)
-  const desde = actual && !todaLaSemana ? hoyLocal() : semana
+  const desde = actual && !todaLaSemana ? hoy : semana
   const compras = useCompras(semana, desde)
 
   let cuerpo

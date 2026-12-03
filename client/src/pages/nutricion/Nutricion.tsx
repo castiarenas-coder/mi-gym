@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Droplets, X } from 'lucide-react'
 import { lunesDe, sumarDias, useBorrarRegistro, useNutriPerfil, usePlan, useRegistrar, useRegistro } from '../../api/nutricion'
@@ -13,6 +13,7 @@ import { fechaLarga, hoyLocal } from '../../lib/formato'
 import { AvisoFijo, BannerDesactualizado, ChipsComida, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
 import { guardarModoDetallado, modoDetallado } from './detallado'
 import { MOMENTOS } from './pasos/comun'
+import { useHoy } from './useHoy'
 
 export const nombreMomento = (m: ComidaPlan['momento']) => MOMENTOS.find(o => o.valor === m)?.texto ?? m
 
@@ -233,21 +234,13 @@ function Preferencias() {
 }
 
 /**
- * Día que muestra la página. Mientras la persona no eligió otro día, sigue a "hoy": si pasa la medianoche
- * con la app abierta, al volver (foco, pestaña visible) o en el chequeo de cada minuto pasa al día nuevo.
+ * Día que muestra la página. Mientras la persona no eligió otro día, sigue a "hoy" (useHoy cambia a medianoche).
  * Si eligió otro día (o llegó con ?fecha=), lo conserva.
  */
 function useDiaElegido() {
   const [params] = useSearchParams()
-  const [hoy, setHoy] = useState(hoyLocal)
+  const hoy = useHoy()
   const [elegida, setElegida] = useState<string | null>(() => { const f = fechaReciente(params.get('fecha'), hoyLocal()); return f === hoyLocal() ? null : f })
-  useEffect(() => {
-    const revisar = () => setHoy(hoyLocal())
-    document.addEventListener('visibilitychange', revisar)
-    window.addEventListener('focus', revisar)
-    const reloj = setInterval(revisar, 60_000)
-    return () => { document.removeEventListener('visibilitychange', revisar); window.removeEventListener('focus', revisar); clearInterval(reloj) }
-  }, [])
   // Volver a hoy con las flechas es volver a seguir a hoy.
   const elegir = (f: string) => setElegida(f === hoy ? null : f)
   return { hoy, fecha: elegida ?? hoy, elegir }

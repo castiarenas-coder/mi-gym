@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListaCompras } from '../../api/tipos'
 import { lunesDe, sumarDias } from '../../api/nutricion'
 import { hoyLocal } from '../../lib/formato'
@@ -38,6 +38,24 @@ describe('Nutrición: lista de compras', () => {
     expect(pedidos(llamadas)).toContain(`/api/nutricion/compras?semana=${SEMANA}&desde=${hoyLocal()}`)
     await userEvent.click(screen.getByRole('button', { name: 'Toda la semana' }))
     await waitFor(() => expect(pedidos(llamadas)).toContain(`/api/nutricion/compras?semana=${SEMANA}&desde=${SEMANA}`))
+  })
+
+  it('si pasa la medianoche con la página abierta, "Desde hoy" pide desde el día nuevo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const antes = new Date(); antes.setHours(23, 59, 0, 0)
+      vi.setSystemTime(antes)
+      const hoy = hoyLocal()
+      const { llamadas } = api()
+      verApp('/nutricion/compras')
+      await screen.findByText('Almacén')
+      expect(pedidos(llamadas).some(r => r.endsWith(`desde=${hoy}`))).toBe(true)
+      vi.setSystemTime(new Date(antes.getTime() + 2 * 60000))
+      const manana = sumarDias(hoy, 1)
+      expect(hoyLocal()).toBe(manana)
+      act(() => { window.dispatchEvent(new Event('focus')) })
+      await waitFor(() => expect(pedidos(llamadas).some(r => r.endsWith(`desde=${manana}`))).toBe(true))
+    } finally { vi.useRealTimers() }
   })
 
   it('con otra semana no hay interruptor y se pide desde esa semana', async () => {
