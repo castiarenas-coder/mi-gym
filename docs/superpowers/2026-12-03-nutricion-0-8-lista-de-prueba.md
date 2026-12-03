@@ -1,6 +1,6 @@
 # Nutrición 0.8: lista de prueba manual
 
-Para probar en la PC y en el celular antes de dar la versión por cerrada. Marcá cada casilla a medida que la verificás. Cada paso dice qué tendría que pasar.
+Para probar en la PC y en el celular antes de dar la versión por cerrada. Marcá cada casilla a medida que la verificás. Cada paso dice qué tendría que pasar. Los pasos marcados **(solo PC)** piden escribir una dirección en el navegador y no se pueden hacer en el APK de Android, que no tiene barra de direcciones.
 
 ## 0. Preparación
 
@@ -14,7 +14,7 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 - [ ] Abrí Nutrición (`/nutricion`) y tocá "Lista de compras". También probá el mismo botón desde "Ver la semana".
   - Esperado: se abre "Lista de compras" con un botón "Hoy" arriba a la derecha y las secciones por góndola (por ejemplo Verdulería, Carnicería, Lácteos y huevos, Almacén), con cada producto y su cantidad.
 - [ ] Recorré todos los productos como si estuvieras en el súper.
-  - Esperado: las cantidades son razonables y se pueden comprar de verdad (por ejemplo "1 docena" o "6" en lugar de "0,3 huevos"); los pesos y volúmenes aparecen en g/kg o ml/L, y lo que se vende en envase muestra el detalle (por ejemplo "1 × paquete de 1 kg"). Lo cocido figura "(en crudo)". Ningún número raro ni con decimales de más.
+  - Esperado: las cantidades son razonables y se pueden comprar de verdad (por ejemplo "7" en lugar de "0,3 huevos"); los pesos y volúmenes aparecen en g/kg o ml/L, y lo que se vende en envase muestra el detalle (por ejemplo "1 paquete de 1 kg", o "2 × paquete de 1 kg" si hace falta más de uno; con un pote de yogur de 190 g dice "190 g" y "1 pote de 190 g"). Lo cocido figura "(en crudo)". Ningún número raro ni con decimales de más.
 - [ ] Mirá el final de la lista.
   - Esperado: si corresponde, una sección "Seguro ya tenés" con lo básico de la despensa, y abajo el texto "Cantidades aproximadas para tu plan. Revisá lo que ya tenés."
 
@@ -26,7 +26,7 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
   - Esperado: el botón queda activo y las cantidades suben o se mantienen: ahora cuentan los 7 días, de lunes a domingo.
 - [ ] Volvé a "Desde hoy".
   - Esperado: vuelve la lista anterior. Si hoy es lunes, ambas opciones dan lo mismo.
-- [ ] Abrí `/nutricion/compras?semana=` con el lunes de otra semana que tenga plan (cambiando la dirección en la PC).
+- [ ] **(solo PC)** Abrí `/nutricion/compras?semana=` con el lunes de otra semana que tenga plan (escribiendo la dirección en el navegador).
   - Esperado: no aparecen los botones "Desde hoy" y "Toda la semana" y la lista cuenta la semana entera.
 
 ## 3. Tildes en la lista
@@ -42,20 +42,26 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 - [ ] Cambiá a otra persona, abrí su lista y tildá algo; volvé a la primera.
   - Esperado: los tildes son de cada persona; no se mezclan.
 
-## 4. Persona sin plan y persona bloqueada
+## 4. Persona sin plan, bloqueada o con el cuestionario incompleto
 
-- [ ] Con una persona que todavía no armó el plan de esta semana, abrí `/nutricion/compras` (por dirección en la PC o desde un favorito).
+En estos casos la pantalla Nutrición no ofrece "Lista de compras" (solo la ve quien tiene plan), pero sí "Historial": el enlace está abajo, junto a "Modo detallado" y "Mis alimentos", en todos los estados.
+
+- [ ] Con una persona que todavía no armó el plan de esta semana, abrí Nutrición.
+  - Esperado: no aparece "Lista de compras"; sí aparece "Historial".
+- [ ] **(solo PC)** Con esa misma persona, abrí `/nutricion/compras` escribiendo la dirección en el navegador.
   - Esperado: dice "Todavía no armaste el plan de esta semana." con el enlace "Ir a Hoy" que lleva a Nutrición.
-- [ ] Con una persona bloqueada (por ejemplo menor de 18, o que respondió embarazo o lactancia), abrí `/nutricion/compras` (por dirección en la PC).
-  - Esperado: no ve ninguna lista ni productos; aparece en rojo el mensaje "Para tu caso, armá tu alimentación con un/a nutricionista matriculado/a".
-- [ ] Con una persona a la que le falta completar el cuestionario, hacé lo mismo.
-  - Esperado: aparece en rojo "Faltan datos para armar tu plan" y no hay lista.
-- [ ] Con esa persona bloqueada, abrí "Historial".
+- [ ] Con una persona bloqueada (por ejemplo menor de 18, o que respondió embarazo o lactancia), abrí Nutrición.
+  - Esperado: aparece el mensaje "Para tu caso, armá tu alimentación con un/a nutricionista matriculado/a", sin plan, sin "Lista de compras" y con "Historial" disponible. Puede registrar comidas con "Registrar comida".
+- [ ] **(solo PC)** Con la persona bloqueada, abrí `/nutricion/compras` escribiendo la dirección.
+  - Esperado: no ve ninguna lista; aparece en rojo el mismo mensaje del nutricionista matriculado/a. Con la persona de cuestionario incompleto: "Faltan datos para armar tu plan" y no hay lista.
+- [ ] Con una persona a la que le falta completar el cuestionario, abrí Nutrición.
+  - Esperado: aparece la lista de lo que falta (o "Empezar" si no empezó), sin "Lista de compras", y con "Historial" disponible.
+- [ ] Con la persona bloqueada, tocá "Historial" (desde Nutrición, funciona también en el celular).
   - Esperado: se abre sin errores; lo que registró libremente figura en sus semanas (sin meta ni colores) o, si no registró nada, dice "Todavía no anotaste comidas."
 
 ## 5. Historial con días sin anotar y color de la meta
 
-- [ ] Desde Nutrición tocá "Historial".
+- [ ] Desde Nutrición tocá "Historial" (abajo, junto a "Mis alimentos").
   - Esperado: se abre "Historial" con una tarjeta por semana, de la más reciente a la más antigua, con el rango (por ejemplo "1 al 7 dic") y "N de M días anotados".
 - [ ] Buscá una semana con algún día sin registrar y tocala.
   - Esperado: se despliegan las barras de calorías de lunes a domingo (L M M J V S D). Un día sin anotar o futuro queda como un hueco, no como una barra en cero. Si hay meta, aparece una línea punteada.
@@ -65,8 +71,8 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
   - Esperado: el texto va en verde si el promedio está a menos de 10 % de la meta, y en el color de aviso (no rojo de peligro) si está más lejos, tanto por arriba como por abajo. Las palabras nunca dicen "mal" ni "exceso".
 - [ ] Con una persona sin meta (bloqueada o sin cuestionario completo) y con registros.
   - Esperado: el promedio se muestra sin "· meta …", sin color y sin línea punteada.
-- [ ] Mirá una semana sin ninguna comida anotada.
-  - Esperado: dice "Sin días anotados".
+- [ ] Mirá una semana sin ninguna comida anotada (con otras semanas que sí tienen).
+  - Esperado: dice "Sin días anotados". Si ninguna semana tiene comidas anotadas, la pantalla dice "Todavía no anotaste comidas." en lugar de la lista.
 
 ## 6. CSV en la PC
 
@@ -114,6 +120,6 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 
 | Comando | Resultado |
 | --- | --- |
-| `npm test` (servidor) | 720 pasaron, 0 fallaron |
-| `npm --prefix client test` | 44 archivos, 453 pruebas pasaron, 0 fallaron |
+| `npm test` (servidor) | 722 pasaron, 0 fallaron |
+| `npm --prefix client test` | 44 archivos, 466 pruebas pasaron, 0 fallaron |
 | `npm run build` (raíz) | OK: `tsc -b` sin errores y `vite build` genera `client/dist` |
