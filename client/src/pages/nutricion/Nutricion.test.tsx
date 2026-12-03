@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import type { ComidaPlan, CreditoFoto, DiaPlan, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from '../../api/tipos'
+import type { AlimentoCatalogo, ComidaPlan, CreditoFoto, DiaPlan, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from '../../api/tipos'
 import { lunesDe, sumarDias } from '../../api/nutricion'
-import { hoyLocal } from '../../lib/formato'
+import { fechaLarga, hoyLocal } from '../../lib/formato'
 import { instalarApi, verApp } from '../../test/utils'
 
 const AVISO = /Este es un plan orientativo armado con reglas generales/
@@ -56,12 +57,19 @@ const regDia = (items: Registro[] = [], extra: Partial<RegistroDia> = {}): Regis
 })
 const OPCION: OpcionCambio = { receta_id: 'r-otra', nombre: 'Ensalada completa', foto: null, kcal: 480, prot: 28, carb: 50, grasa: 14, items: [] }
 
-interface Op { perfil?: PerfilNutri; plan?: PlanNutri | Response; receta?: RecetaDetalle | null; registro?: (fecha: string) => RegistroDia | Response; cambios?: OpcionCambio[] }
+const ARROZ: AlimentoCatalogo = {
+  id: 'arroz', nombre: 'Arroz', grupo: 'cereales', por100: { kcal: 130, prot: 3, carb: 28, grasa: 0, fibra: 1 }, porcion: { texto: '1 taza', g: 150 }, paso_g: 10,
+  tags: [], alergenos: [], carne: null, costo: 1, basico: true, fuente: 'usda',
+}
+interface Op { perfil?: PerfilNutri; plan?: PlanNutri | Response; receta?: RecetaDetalle | null; registro?: (fecha: string) => RegistroDia | Response; cambios?: OpcionCambio[]; post?: Response }
 function api(op: Op = {}) {
   return instalarApi((metodo, url) => {
     const p = url.pathname
     if (p === '/api/nutricion/registro' && metodo === 'GET') { const f = url.searchParams.get('fecha')!; return op.registro ? op.registro(f) : regDia([], { fecha: f }) }
+    if (p === '/api/nutricion/registro' && metodo === 'POST' && op.post) return op.post
     if (p.startsWith('/api/nutricion/registro')) return reg()
+    if (p === '/api/nutricion/catalogo') return [ARROZ]
+    if (p === '/api/nutricion/propios') return []
     if (p === '/api/nutricion/cambios') return { opciones: op.cambios ?? [OPCION] }
     if (p === '/api/nutricion/perfil') return op.perfil ?? perfil()
     if (p === '/api/nutricion/planes' && metodo === 'POST') return op.plan ?? plan()
@@ -427,7 +435,7 @@ describe('Nutrición: registro del día', () => {
     api()
     verApp('/nutricion')
     const enlaces = await screen.findAllByRole('link', { name: '+ Extra' })
-    expect(enlaces[1]).toHaveAttribute('href', '/nutricion/registrar?momento=almuerzo')
+    expect(enlaces[1]).toHaveAttribute('href', `/nutricion/registrar?momento=almuerzo&fecha=${hoyLocal()}`)
   })
 
   it('"Otros registros del día" lista los extras sin comida y permite borrarlos', async () => {
@@ -565,5 +573,108 @@ describe('Nutrición: diálogo de cambio', () => {
     soltar()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Cambiar' })[1]).toHaveFocus())
+  })
+})
+
+describe('Nutrición: "Registrar comida" siempre a mano', () => {
+  const posts = (llamadas: { metodo: string; ruta: string; body: unknown }[]) => llamadas.filter(l => l.metodo === 'POST' && l.ruta === '/api/nutricion/registro')
+
+  it('con plan, sin plan y bloqueada aparece "Registrar comida" con la fecha del día', async () => {
+    for (const p of [perfil(), perfil({ bloqueado: { motivo: 'condicion' }, objetivos: null }), perfil({ datos: {}, objetivos: null, faltan: ['cuestionario'] })]) {
+      api({ perfil: p, registro: f => regDia([], { fecha: f, objetivos: p.objetivos }) })
+      const { unmount } = verApp('/nutricion')
+      expect(await screen.findByRole('link', { name: 'Registrar comida' })).toHaveAttribute('href', `/nutricion/registrar?fecha=${hoyLocal()}`)
+      unmount()
+    }
+  })
+
+  it('una persona bloqueada registra una comida desde "Registrar comida" y vuelve a Hoy', async () => {
+    const { llamadas } = api({ perfil: perfil({ bloqueado: { motivo: 'condicion' }, objetivos: null }), registro: f => regDia([], { fecha: f, objetivos: null }) })
+    verApp('/nutricion')
+    await userEvent.click(await screen.findByRole('link', { name: 'Registrar comida' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Arroz/ }))
+    expect(screen.getByLabelText('Momento')).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    await waitFor(() => expect(posts(llamadas)).toHaveLength(1))
+    expect(posts(llamadas)[0].body).toEqual({ fecha: hoyLocal(), origen: 'alimento', alimento_id: 'arroz', cantidad: 1, unidad: 'porcion' })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hoy' })).toBeInTheDocument()
+  })
+
+  it('en un día pasado "Registrar comida" y "+ Extra" llevan la fecha de ese día', async () => {
+    const ayer = sumarDias(hoyLocal(), -1)
+    api({ registro: f => regDia([], { fecha: f, plan_del_dia: f === ayer ? [comida('cena')] : null }) })
+    verApp('/nutricion')
+    await userEvent.click(await screen.findByRole('button', { name: 'Día anterior' }))
+    expect(await screen.findByRole('link', { name: '+ Extra' })).toHaveAttribute('href', `/nutricion/registrar?momento=cena&fecha=${ayer}`)
+    expect(screen.getByRole('link', { name: 'Registrar comida' })).toHaveAttribute('href', `/nutricion/registrar?fecha=${ayer}`)
+  })
+
+  it('abre en el día que llega por la URL si está dentro de los últimos 7 días', async () => {
+    const hace3 = sumarDias(hoyLocal(), -3)
+    const { llamadas } = api()
+    verApp(`/nutricion?fecha=${hace3}`)
+    expect(await screen.findByRole('heading', { level: 2, name: fechaLarga(hace3) })).toBeInTheDocument()
+    expect(llamadas.some(l => l.ruta === `/api/nutricion/registro?fecha=${hace3}`)).toBe(true)
+  })
+
+  it('pasarse de la meta en un día pasado dice "de ese día"', async () => {
+    api({ registro: f => regDia([reg({ kcal: 2150 })], { fecha: f }) })
+    verApp('/nutricion')
+    await screen.findByText('Pasaste tu meta de hoy por 150 kcal')
+    await userEvent.click(screen.getByRole('button', { name: 'Día anterior' }))
+    expect(await screen.findByText('Pasaste tu meta de ese día por 150 kcal')).toBeInTheDocument()
+    expect(screen.queryByText(/Pasaste tu meta de hoy/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Nutrición: diálogo de cambio con error', () => {
+  it('el error de registrar se muestra una sola vez, dentro del diálogo, y el foco no salta a "Cancelar"', async () => {
+    api({ post: json(400, { error: 'No pudimos registrar el cambio' }) })
+    verApp('/nutricion')
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Cambiar' }))[1])
+    const dlg = await screen.findByRole('dialog')
+    const cancelar = within(dlg).getByRole('button', { name: 'Cancelar' })
+    await waitFor(() => expect(cancelar).toHaveFocus())
+    await userEvent.click(await within(dlg).findByRole('button', { name: /Elegir/ }))
+    expect(await within(dlg).findByText('No pudimos registrar el cambio')).toBeInTheDocument()
+    expect(screen.getAllByText('No pudimos registrar el cambio')).toHaveLength(1)
+    expect(cancelar).not.toHaveFocus()
+  })
+})
+
+describe('Nutrición: cambio de día a medianoche', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const casiMedianoche = () => { const d = new Date(); d.setHours(23, 59, 0, 0); return d }
+
+  it('si la persona no navegó, al volver a la app muestra el día nuevo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const antes = casiMedianoche()
+    vi.setSystemTime(antes)
+    const hoy = hoyLocal()
+    const { llamadas } = api()
+    verApp('/nutricion')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hoy' })).toBeInTheDocument()
+    vi.setSystemTime(new Date(antes.getTime() + 2 * 60000))
+    const manana = sumarDias(hoy, 1)
+    expect(hoyLocal()).toBe(manana)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(llamadas.some(l => l.ruta === `/api/nutricion/registro?fecha=${manana}`)).toBe(true))
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hoy' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Registrar comida' })).toHaveAttribute('href', `/nutricion/registrar?fecha=${manana}`)
+  })
+
+  it('si la persona eligió otro día, lo conserva', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const antes = casiMedianoche()
+    vi.setSystemTime(antes)
+    const ayer = sumarDias(hoyLocal(), -1)
+    api()
+    verApp('/nutricion')
+    await userEvent.click(await screen.findByRole('button', { name: 'Día anterior' }))
+    expect(await screen.findByRole('heading', { level: 2, name: fechaLarga(ayer) })).toBeInTheDocument()
+    vi.setSystemTime(new Date(antes.getTime() + 2 * 60000))
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    expect(await screen.findByRole('heading', { level: 2, name: fechaLarga(ayer) })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Registrar comida' })).toHaveAttribute('href', `/nutricion/registrar?fecha=${ayer}`)
   })
 })

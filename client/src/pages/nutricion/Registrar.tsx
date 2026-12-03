@@ -7,8 +7,9 @@ import type { AlimentoCatalogo, AlimentoPropio, MomentoComida, RegistroDia } fro
 import { usePersonaActiva } from '../../app/PersonaContext'
 import { FormPropio } from '../../components/nutricion/FormPropio'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
-import { hoyLocal } from '../../lib/formato'
+import { fechaLarga, hoyLocal } from '../../lib/formato'
 import { modoDetallado } from './detallado'
+import { fechaReciente } from './Nutricion'
 import { MOMENTOS } from './pasos/comun'
 
 const DIAS_RECIENTES = 7
@@ -21,6 +22,9 @@ const textoPorcion = (n: number) => (Number.isInteger(n) ? String(n) : n < 1 ? '
 
 type Elegido = { tipo: 'alimento'; a: AlimentoCatalogo } | { tipo: 'propio'; p: AlimentoPropio }
 interface Resultado { clave: string; nombre: string; detalle: string; elegido: Elegido }
+
+/** Hoy vuelve a /nutricion; otro día lo lleva en la URL para que Nutrición abra en ese día. */
+const volverA = (fecha: string) => (fecha === hoyLocal() ? '/nutricion' : `/nutricion?fecha=${fecha}`)
 
 const kcalPorcionCatalogo = (a: AlimentoCatalogo) => Math.round((a.por100.kcal * a.porcion.g) / 100)
 
@@ -35,8 +39,11 @@ function totalDe(e: Elegido, cantidad: number, unidad: 'g' | 'porcion') {
   return { kcal: p.kcal * porciones, prot: p.prot * porciones, carb: p.carb * porciones, grasa: p.grasa * porciones }
 }
 
-function Cantidad({ elegido, momento, detallado, onCambiar }: { elegido: Elegido; momento?: MomentoComida; detallado: boolean; onCambiar: () => void }) {
+interface CantidadProps { elegido: Elegido; momento?: MomentoComida; fecha: string; detallado: boolean; onCambiar: () => void }
+
+function Cantidad({ elegido, momento: pedido, fecha, detallado, onCambiar }: CantidadProps) {
   const navigate = useNavigate()
+  const [momento, setMomento] = useState<MomentoComida | ''>(pedido ?? '')
   const registrar = useRegistrar()
   const nombre = elegido.tipo === 'alimento' ? elegido.a.nombre : elegido.p.nombre
   const porcionTexto = elegido.tipo === 'alimento' ? elegido.a.porcion.texto : elegido.p.porcion_texto
@@ -52,17 +59,24 @@ function Cantidad({ elegido, momento, detallado, onCambiar }: { elegido: Elegido
 
   const guardar = () => {
     if (!total) return
-    const comun = { fecha: hoyLocal(), cantidad, unidad: enGramos ? 'g' : 'porcion', ...(momento ? { momento } : {}) }
+    const comun = { fecha, cantidad, unidad: enGramos ? 'g' : 'porcion', ...(momento ? { momento } : {}) }
     const cuerpo = elegido.tipo === 'alimento'
       ? { ...comun, origen: 'alimento' as const, alimento_id: elegido.a.id }
       : { ...comun, origen: 'propio' as const, propio_uid: elegido.p.uid }
-    registrar.mutate(cuerpo, { onSuccess: () => navigate('/nutricion') })
+    registrar.mutate(cuerpo, { onSuccess: () => navigate(volverA(fecha)) })
   }
 
   return (
     <section className="tarjeta bloque nutri-form">
       <h2 className="bloque__titulo">{nombre}</h2>
       {porcionTexto && <p className="bloque__ayuda">1 porción: {porcionTexto}</p>}
+      <label className="campo">
+        <span className="campo__etiqueta">Momento</span>
+        <select className="control" value={momento} onChange={ev => setMomento(ev.target.value as MomentoComida | '')}>
+          <option value="">Sin momento</option>
+          {MOMENTOS.map(m => <option key={m.valor} value={m.valor}>{m.texto}</option>)}
+        </select>
+      </label>
       {permiteGramos && (
         <label className="campo">
           <span className="campo__etiqueta">Unidad</span>
@@ -102,6 +116,8 @@ export function Registrar() {
   const [params] = useSearchParams()
   const pedido = params.get('momento')
   const momento = MOMENTOS.find(m => m.valor === pedido)?.valor
+  // Día al que va el registro: el de la URL si está entre hoy menos 7 días y hoy; si no, hoy.
+  const fecha = fechaReciente(params.get('fecha'), hoyLocal()) ?? hoyLocal()
   const detallado = modoDetallado(persona.id)
   const [busca, setBusca] = useState('')
   const [elegido, setElegido] = useState<Elegido | null>(null)
@@ -136,7 +152,7 @@ export function Registrar() {
   const alGuardarPropio = (p: AlimentoPropio) => { setCreando(false); setElegido({ tipo: 'propio', p }) }
 
   let cuerpo
-  if (elegido) cuerpo = <Cantidad key={elegido.tipo === 'alimento' ? elegido.a.id : elegido.p.uid} elegido={elegido} momento={momento} detallado={detallado} onCambiar={() => setElegido(null)} />
+  if (elegido) cuerpo = <Cantidad key={elegido.tipo === 'alimento' ? elegido.a.id : elegido.p.uid} elegido={elegido} momento={momento} fecha={fecha} detallado={detallado} onCambiar={() => setElegido(null)} />
   else if (creando) cuerpo = <FormPropio onGuardado={alGuardarPropio} onCancelar={() => setCreando(false)} />
   else {
     cuerpo = (
@@ -163,8 +179,8 @@ export function Registrar() {
 
   return (
     <div className="pagina nutri-pagina">
-      <CabeceraPagina titulo="Registrar" accion={<Link to="/nutricion" className="boton boton--secundario">Volver</Link>} />
-      {momento && <p className="bloque__ayuda">Para: {MOMENTOS.find(m => m.valor === momento)!.texto}</p>}
+      <CabeceraPagina titulo="Registrar" accion={<Link to={volverA(fecha)} className="boton boton--secundario">Volver</Link>} />
+      {fecha !== hoy && <p className="bloque__ayuda">Para el {fechaLarga(fecha)}</p>}
       {cuerpo}
     </div>
   )

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AlimentoCatalogo, AlimentoPropio, Registro, RegistroDia } from '../../api/tipos'
 import { sumarDias } from '../../api/nutricion'
-import { hoyLocal } from '../../lib/formato'
+import { fechaLarga, hoyLocal } from '../../lib/formato'
 import { instalarApi, verApp } from '../../test/utils'
 import { guardarModoDetallado, modoDetallado } from './detallado'
 
@@ -27,11 +27,13 @@ const regDia = (fecha: string, items: Registro[] = []): RegistroDia => ({
 
 const json = (estado: number, cuerpo: object) => new Response(JSON.stringify(cuerpo), { status: estado, headers: { 'Content-Type': 'application/json' } })
 
+const BLOQUEADA = { datos: {}, objetivos: null, bloqueado: { motivo: 'condicion' }, faltan: [], desactualizado: false, dias_entreno_sugeridos: [] }
 interface Op { propios?: AlimentoPropio[]; recientes?: Registro[]; propioNuevo?: AlimentoPropio | Response }
 function api(op: Op = {}) {
   return instalarApi((metodo, url) => {
     const p = url.pathname
     if (p === '/api/nutricion/catalogo') return CATALOGO
+    if (p === '/api/nutricion/perfil') return BLOQUEADA
     if (p === '/api/nutricion/propios' && metodo === 'GET') return op.propios ?? []
     if (p === '/api/nutricion/propios' && metodo === 'POST') return op.propioNuevo ?? propio('nuevo', 'Mi pan')
     if (p === '/api/nutricion/registro' && metodo === 'GET') {
@@ -125,6 +127,54 @@ describe('Registrar: guardar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
     await waitFor(() => expect(posts(llamadas, '/api/nutricion/registro')).toHaveLength(1))
     expect(posts(llamadas, '/api/nutricion/registro')[0].body).toEqual({ fecha: hoyLocal(), origen: 'propio', propio_uid: 'p1', cantidad: 1, unidad: 'porcion' })
+  })
+})
+
+describe('Registrar: momento y fecha', () => {
+  it('el momento de la URL viene elegido y "Sin momento" no lo manda', async () => {
+    const { llamadas } = api()
+    verApp('/nutricion/registrar?momento=almuerzo')
+    await userEvent.click(await screen.findByRole('button', { name: /Arroz/ }))
+    const momento = screen.getByLabelText('Momento')
+    expect(momento).toHaveValue('almuerzo')
+    expect(within(momento).getByRole('option', { name: 'Sin momento' })).toBeInTheDocument()
+    await userEvent.selectOptions(momento, '')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    await waitFor(() => expect(posts(llamadas, '/api/nutricion/registro')).toHaveLength(1))
+    expect(posts(llamadas, '/api/nutricion/registro')[0].body).toEqual({ fecha: hoyLocal(), origen: 'alimento', alimento_id: 'arroz', cantidad: 1, unidad: 'porcion' })
+  })
+
+  it('elegir otro momento lo manda', async () => {
+    const { llamadas } = api()
+    verApp('/nutricion/registrar')
+    await userEvent.click(await screen.findByRole('button', { name: /Arroz/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Momento'), 'cena')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    await waitFor(() => expect(posts(llamadas, '/api/nutricion/registro')).toHaveLength(1))
+    expect(posts(llamadas, '/api/nutricion/registro')[0].body).toMatchObject({ momento: 'cena' })
+  })
+
+  it('registra en la fecha de la URL y vuelve a ese día', async () => {
+    const hace2 = sumarDias(hoyLocal(), -2)
+    const { llamadas } = api()
+    verApp(`/nutricion/registrar?momento=cena&fecha=${hace2}`)
+    await userEvent.click(await screen.findByRole('button', { name: /Arroz/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+    await waitFor(() => expect(posts(llamadas, '/api/nutricion/registro')).toHaveLength(1))
+    expect(posts(llamadas, '/api/nutricion/registro')[0].body).toMatchObject({ fecha: hace2, momento: 'cena' })
+    expect(await screen.findByRole('heading', { level: 2, name: fechaLarga(hace2) })).toBeInTheDocument()
+  })
+
+  it('una fecha inválida, futura o de hace más de 7 días usa hoy', async () => {
+    for (const fecha of [sumarDias(hoyLocal(), -8), sumarDias(hoyLocal(), 1), '2026-13-45', 'basura']) {
+      const { llamadas } = api()
+      const { unmount } = verApp(`/nutricion/registrar?fecha=${fecha}`)
+      await userEvent.click(await screen.findByRole('button', { name: /Arroz/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar' }))
+      await waitFor(() => expect(posts(llamadas, '/api/nutricion/registro')).toHaveLength(1))
+      expect(posts(llamadas, '/api/nutricion/registro')[0].body).toMatchObject({ fecha: hoyLocal() })
+      unmount()
+    }
   })
 })
 

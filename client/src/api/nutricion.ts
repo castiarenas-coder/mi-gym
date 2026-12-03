@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, enviar } from './cliente'
-import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, MomentoComida, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
+import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
 
 const dos = (n: number) => String(n).padStart(2, '0')
 
@@ -113,15 +113,6 @@ export function useRegistrar() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (cuerpo: NuevoRegistro) => enviar<Registro>('POST', '/nutricion/registro', cuerpo),
-    onSuccess: () => refrescarRegistro(qc),
-  })
-}
-
-export function useEditarRegistro() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ uid, ...cambios }: { uid: string; cantidad?: number; unidad?: string; momento?: MomentoComida }) =>
-      enviar<Registro>('PATCH', `/nutricion/registro/${encodeURIComponent(uid)}`, cambios),
     onSuccess: () => refrescarRegistro(qc),
   })
 }

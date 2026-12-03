@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Droplets, X } from 'lucide-react'
 import { lunesDe, sumarDias, useBorrarRegistro, useNutriPerfil, usePlan, useRegistrar, useRegistro } from '../../api/nutricion'
 import type { ComidaPlan, MomentoComida, ObjetivosNutri, PlanNutri, Registro, RegistroDia } from '../../api/tipos'
@@ -17,6 +17,13 @@ import { MOMENTOS } from './pasos/comun'
 export const nombreMomento = (m: ComidaPlan['momento']) => MOMENTOS.find(o => o.valor === m)?.texto ?? m
 
 const DIAS_ATRAS = 7
+const FORMATO_FECHA = /^\d{4}-\d\d-\d\d$/
+/** La fecha si es real y cae entre hoy menos 7 días y hoy; si no, null. */
+export function fechaReciente(f: string | null, hoy: string): string | null {
+  if (!f || !FORMATO_FECHA.test(f) || sumarDias(f, 0) !== f) return null
+  return f >= sumarDias(hoy, -DIAS_ATRAS) && f <= hoy ? f : null
+}
+const enlaceRegistrar = (fecha: string, momento?: MomentoComida) => `/nutricion/registrar?${momento ? `momento=${momento}&` : ''}fecha=${fecha}`
 const semanaDe = (fecha: string) => { const [a, m, d] = fecha.split('-').map(Number); return lunesDe(new Date(a, m - 1, d)) }
 const esDeComida = (r: Registro) => r.origen === 'plan' || r.origen === 'cambio'
 
@@ -73,7 +80,7 @@ function TarjetaComida({ c, semana, fecha, registrada, onTildar, onCambiar, extr
           <span aria-hidden>Comí esto</span>
         </label>
         <button type="button" className="boton boton--secundario" onClick={ev => onCambiar(ev.currentTarget)}>Cambiar</button>
-        <Link to={`/nutricion/registrar?momento=${c.momento}`} className="boton boton--secundario">+ Extra</Link>
+        <Link to={enlaceRegistrar(fecha, c.momento)} className="boton boton--secundario">+ Extra</Link>
       </div>
     </div>
   )
@@ -81,6 +88,8 @@ function TarjetaComida({ c, semana, fecha, registrada, onTildar, onCambiar, extr
 
 interface DiaProps {
   fecha: string
+  /** Fecha local de hoy (la sigue la página, así cambia a medianoche). */
+  hoy: string
   onFecha: (f: string) => void
   registro: RegistroDia
   /** Comidas del plan de ese día; null si no hay plan o la persona no ve plan. */
@@ -92,8 +101,7 @@ interface DiaProps {
   aviso?: string | null
 }
 
-function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabezado, pie, aviso }: DiaProps) {
-  const hoy = hoyLocal()
+function DiaRegistro({ fecha, hoy, onFecha, registro, comidas, objetivosPlan, encabezado, pie, aviso }: DiaProps) {
   const semana = semanaDe(fecha)
   const objetivos = registro.objetivos ?? objetivosPlan ?? null
   const registrar = useRegistrar()
@@ -101,7 +109,8 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
   const [cambiando, setCambiando] = useState<MomentoComida | null>(null)
   const botonCambiar = useRef<HTMLElement | null>(null)
   const ocupado = registrar.isPending || borrar.isPending
-  const error = registrar.error ?? borrar.error
+  // Con el diálogo abierto, el error de registrar se muestra solo adentro del diálogo.
+  const error = (cambiando ? null : registrar.error) ?? borrar.error
 
   const items = registro.items
   const agua = items.filter(i => i.origen === 'agua')
@@ -121,7 +130,9 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
     const ultima = agua.reduce<Registro | undefined>((a, i) => (!a || (i.actualizado ?? '') >= (a.actualizado ?? '') ? i : a), undefined)
     if (ultima) borrar.mutate(ultima.uid)
   }
-  const cerrarCambio = () => { setCambiando(null); setTimeout(() => botonCambiar.current?.focus(), 0) }
+  // Estable: el diálogo enfoca "Cancelar" al abrir y no tiene que volver a hacerlo en cada render.
+  const cerrarCambio = useCallback(() => { setCambiando(null); setTimeout(() => botonCambiar.current?.focus(), 0) }, [])
+  const abrirCambio = (c: ComidaPlan, boton: HTMLElement) => { registrar.reset(); botonCambiar.current = boton; setCambiando(c.momento) }
 
   return (
     <>
@@ -134,7 +145,7 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
         </div>
         {objetivos ? (
           <>
-            <AnilloDia kcal={registro.totales.kcal} meta={objetivos.kcal} />
+            <AnilloDia kcal={registro.totales.kcal} meta={objetivos.kcal} esHoy={fecha === hoy} />
             <BarrasMacros total={registro.totales} objetivos={objetivos} />
           </>
         ) : items.some(i => i.origen !== 'agua') && <p className="nutri-meta">{`Registraste ${Math.round(registro.totales.kcal)} kcal`}</p>}
@@ -145,6 +156,9 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
           <button type="button" className="boton boton--secundario" disabled={ocupado || agua.length === 0} onClick={aguaDeshacer}>Deshacer</button>
         </div>
         {aviso && <p className="bloque__ayuda">{aviso}</p>}
+        <div className="acciones">
+          <Link to={enlaceRegistrar(fecha)} className="boton boton--secundario">Registrar comida</Link>
+        </div>
       </section>
       {error && <p className="aviso aviso--error" role="alert">{error.message}</p>}
       {comidas && comidas.length > 0 ? (
@@ -152,7 +166,7 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
           {comidas.map(c => (
             <TarjetaComida
               key={c.momento} c={c} semana={semana} fecha={fecha} registrada={deComida(c.momento)} extras={extrasDe(c.momento)}
-              onTildar={m => tildar(c, m)} onCambiar={b => { botonCambiar.current = b; setCambiando(c.momento) }} onQuitar={uid => borrar.mutate(uid)} ocupado={ocupado}
+              onTildar={m => tildar(c, m)} onCambiar={b => abrirCambio(c, b)} onQuitar={uid => borrar.mutate(uid)} ocupado={ocupado}
             />
           ))}
         </div>
@@ -170,17 +184,16 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
 }
 
 /** Registro de un día sin plan ni metas (persona bloqueada o con datos incompletos): solo lo que registró. */
-function SoloRegistro({ fecha, onFecha }: { fecha: string; onFecha: (f: string) => void }) {
+function SoloRegistro({ fecha, hoy, onFecha }: { fecha: string; hoy: string; onFecha: (f: string) => void }) {
   const registro = useRegistro(fecha)
   if (registro.isPending) return <p className="aviso">Cargando…</p>
   if (registro.isError) return <p className="aviso aviso--error" role="alert">{registro.error.message}</p>
-  return <DiaRegistro fecha={fecha} onFecha={onFecha} registro={registro.data} comidas={null} />
+  return <DiaRegistro fecha={fecha} hoy={hoy} onFecha={onFecha} registro={registro.data} comidas={null} />
 }
 
-interface HoyProps { plan: PlanNutri; semana: string; desactualizado: boolean; fecha: string; onFecha: (f: string) => void }
+interface HoyProps { plan: PlanNutri; semana: string; desactualizado: boolean; fecha: string; hoy: string; onFecha: (f: string) => void }
 
-function Hoy({ plan, semana, desactualizado, fecha, onFecha }: HoyProps) {
-  const hoy = hoyLocal()
+function Hoy({ plan, semana, desactualizado, fecha, hoy, onFecha }: HoyProps) {
   const registro = useRegistro(fecha)
   const esHoy = fecha === hoy
   const dia = esHoy ? plan.dias.find(d => d.fecha === hoy) ?? plan.dias[0] : undefined
@@ -189,7 +202,7 @@ function Hoy({ plan, semana, desactualizado, fecha, onFecha }: HoyProps) {
   if (esHoy && !dia) return <p className="aviso">Todavía no hay comidas armadas para esta semana.</p>
   return (
     <DiaRegistro
-      fecha={fecha} onFecha={onFecha} registro={registro.data} comidas={esHoy ? dia!.comidas : registro.data.plan_del_dia} objetivosPlan={esHoy ? plan.objetivos : undefined}
+      fecha={fecha} hoy={hoy} onFecha={onFecha} registro={registro.data} comidas={esHoy ? dia!.comidas : registro.data.plan_del_dia} objetivosPlan={esHoy ? plan.objetivos : undefined}
       encabezado={esHoy && desactualizado ? <BannerDesactualizado semana={semana} /> : null}
       aviso={esHoy && dia?.aproximado ? 'Hoy no llegamos a tu meta con los alimentos que marcaste: sumá más alimentos en Editar mis respuestas.' : null}
       pie={
@@ -217,15 +230,36 @@ function Preferencias() {
   )
 }
 
+/**
+ * Día que muestra la página. Mientras la persona no eligió otro día, sigue a "hoy": si pasa la medianoche
+ * con la app abierta, al volver (foco, pestaña visible) o en el chequeo de cada minuto pasa al día nuevo.
+ * Si eligió otro día (o llegó con ?fecha=), lo conserva.
+ */
+function useDiaElegido() {
+  const [params] = useSearchParams()
+  const [hoy, setHoy] = useState(hoyLocal)
+  const [elegida, setElegida] = useState<string | null>(() => { const f = fechaReciente(params.get('fecha'), hoyLocal()); return f === hoyLocal() ? null : f })
+  useEffect(() => {
+    const revisar = () => setHoy(hoyLocal())
+    document.addEventListener('visibilitychange', revisar)
+    window.addEventListener('focus', revisar)
+    const reloj = setInterval(revisar, 60_000)
+    return () => { document.removeEventListener('visibilitychange', revisar); window.removeEventListener('focus', revisar); clearInterval(reloj) }
+  }, [])
+  // Volver a hoy con las flechas es volver a seguir a hoy.
+  const elegir = (f: string) => setElegida(f === hoy ? null : f)
+  return { hoy, fecha: elegida ?? hoy, elegir }
+}
+
 export function Nutricion() {
   const perfil = useNutriPerfil()
-  const [fecha, setFecha] = useState(hoyLocal)
-  const semana = lunesDe(new Date())
+  const { hoy, fecha, elegir: setFecha } = useDiaElegido()
+  const semana = semanaDe(hoy)
   const p = perfil.data
   const listo = !!p && !p.bloqueado && !sinAviso(p) && p.faltan.length === 0
   const plan = usePlan(semana, listo)
   // Sin plan o bloqueada, la persona igual registra lo que come (sin metas).
-  const registroLibre = <SoloRegistro fecha={fecha} onFecha={setFecha} />
+  const registroLibre = <SoloRegistro fecha={fecha} hoy={hoy} onFecha={setFecha} />
 
   let cuerpo
   if (perfil.isPending) cuerpo = <p className="aviso">Cargando…</p>
@@ -247,7 +281,7 @@ export function Nutricion() {
   else if (plan.isError) {
     const faltan = faltanDe(plan.error)
     cuerpo = <>{esBloqueo(plan.error) ? <TextoBloqueo /> : faltan ? <Faltan faltan={faltan} /> : <p className="aviso aviso--error" role="alert">{plan.error.message}</p>}{registroLibre}</>
-  } else cuerpo = <Hoy plan={plan.data} semana={semana} desactualizado={p!.desactualizado} fecha={fecha} onFecha={setFecha} />
+  } else cuerpo = <Hoy plan={plan.data} semana={semana} desactualizado={p!.desactualizado} fecha={fecha} hoy={hoy} onFecha={setFecha} />
 
   return (
     <div className="pagina nutri-pagina">
