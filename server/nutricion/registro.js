@@ -5,18 +5,25 @@ import { escalar } from './motor.js';
 const r1 = v => Math.round(v * 10) / 10;
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
+function validar(cantidad, unidad) {
+  if (typeof cantidad !== 'number' || !Number.isFinite(cantidad) || !(cantidad > 0)) throw new Error('Cantidad inválida');
+  if (unidad !== 'g' && unidad !== 'porcion') throw new Error('Unidad inválida');
+}
+
 export const uidPlan = (uidPersona, fecha, momento) => `pm|${uidPersona}|${fecha}|${momento}`;
 
 /** Alimento del catálogo: cantidad en gramos o en porciones (`porcion.g`). */
 export function valoresAlimento(alimento, cantidad, unidad) {
+  validar(cantidad, unidad);
   const gramos = unidad === 'porcion' ? cantidad * alimento.porcion.g : cantidad;
   const p = alimento.por100;
   const f = gramos / 100;
-  return { nombre: alimento.nombre, gramos: r1(gramos), kcal: r1(p.kcal * f), prot: r1(p.prot * f), carb: r1(p.carb * f), grasa: r1(p.grasa * f) };
+  return { nombre: alimento.nombre, gramos: r1(gramos), kcal: r1(num(p.kcal) * f), prot: r1(num(p.prot) * f), carb: r1(num(p.carb) * f), grasa: r1(num(p.grasa) * f) };
 }
 
 /** Alimento libre: sus valores son por porción. En gramos solo si tiene `porcion_g`. */
 export function valoresPropio(propio, cantidad, unidad) {
+  validar(cantidad, unidad);
   const pg = num(propio.porcion_g) > 0 ? propio.porcion_g : null;
   if (unidad === 'g' && pg === null) throw new Error('Ese alimento no tiene gramos por porción');
   const porciones = unidad === 'g' ? cantidad / pg : cantidad;
@@ -42,7 +49,9 @@ export function valoresCambio(receta, kcalMeta, catalogo, protMeta = 0) {
 
 /** Nueva cantidad/unidad en proporción a los valores guardados; si cambia la unidad pasa por `gramos`. */
 export function reescalar(registro, cantidadNueva, unidadNueva) {
+  validar(cantidadNueva, unidadNueva);
   const { cantidad, unidad, gramos } = registro;
+  if (!(typeof cantidad === 'number' && cantidad > 0)) throw new Error('Cantidad inválida');
   let factor, gramosNuevos;
   if (unidadNueva === unidad) {
     factor = cantidadNueva / cantidad;

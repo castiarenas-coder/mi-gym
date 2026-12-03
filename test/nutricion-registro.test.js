@@ -78,3 +78,34 @@ test('totales suma y separa el agua', () => {
   ]);
   assert.deepEqual(t, { kcal: 300, prot: 11.3, carb: 22, grasa: 8, ml: 750 });
 });
+
+test('cantidad y unidad inválidas lanzan error', () => {
+  for (const c of [0, -1, NaN, Infinity, '5', undefined]) {
+    assert.throws(() => valoresAlimento(arroz, c, 'g'), /Cantidad inválida/);
+    assert.throws(() => valoresPropio({ nombre: 'X', kcal: 1, porcion_g: 10 }, c, 'porcion'), /Cantidad inválida/);
+    assert.throws(() => reescalar({ cantidad: 1, unidad: 'g', gramos: 1, kcal: 1, prot: 0, carb: 0, grasa: 0 }, c, 'g'), /Cantidad inválida/);
+  }
+  assert.throws(() => valoresAlimento(arroz, 1, 'kg'), /Unidad inválida/);
+  assert.throws(() => valoresPropio({ nombre: 'X', kcal: 1 }, 1, 'kg'), /Unidad inválida/);
+  assert.throws(() => reescalar({ cantidad: 1, unidad: 'g', gramos: 1, kcal: 1 }, 1, 'kg'), /Unidad inválida/);
+  assert.throws(() => reescalar({ cantidad: 0, unidad: 'g', gramos: 1, kcal: 1 }, 1, 'g'), /Cantidad inválida/);
+});
+
+test('valoresAlimento con macros faltantes no da NaN', () => {
+  const v = valoresAlimento({ nombre: 'X', por100: { kcal: 100 }, porcion: { texto: 'u', g: 10 } }, 50, 'g');
+  assert.deepEqual([v.kcal, v.prot, v.carb, v.grasa], [50, 0, 0, 0]);
+});
+
+test('g a porción lanza (limitación aceptada)', () => {
+  const reg = { cantidad: 100, unidad: 'g', gramos: 100, kcal: 100, prot: 0, carb: 0, grasa: 0 };
+  assert.throws(() => reescalar(reg, 1, 'porcion'), /Ese registro no tiene porción para cambiar la unidad/);
+});
+
+test('valoresPropio con porcion_g 0 o negativo no permite gramos', () => {
+  for (const pg of [0, -5]) assert.throws(() => valoresPropio({ nombre: 'X', kcal: 10, porcion_g: pg }, 10, 'g'), /no tiene gramos por porción/);
+  assert.equal(valoresPropio({ nombre: 'X', kcal: 10, porcion_g: 0 }, 2, 'porcion').gramos, null);
+});
+
+test('totales de lista vacía', () => {
+  assert.deepEqual(totales([]), { kcal: 0, prot: 0, carb: 0, grasa: 0, ml: 0 });
+});
