@@ -5,6 +5,7 @@ import { aFechaLocal, diaLocal, edadDesde, fechaValida, inicioDeSemana, sumarDia
 import { normalizar } from '../normalizar.js';
 import { ALERGENOS, CARNES, GRUPOS, TAGS, etiquetasReceta } from '../nutricion/catalogo.js';
 import { listaCompras } from '../nutricion/compras.js';
+import { armarHistorial } from '../nutricion/historial.js';
 import { uidPlan, valoresAlimento, valoresPropio, valoresComidaPlan, valoresCambio, reescalar, totales } from '../nutricion/registro.js';
 import { HUECO, ORDEN, bloqueo, candidatas, faltaCuestionario, faltantes, generarPlan, momentosValidos, objetivos, traducirObjetivo } from '../nutricion/motor.js';
 
@@ -269,6 +270,28 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       fecha, items: filas.map(r => salidaRegistro(r, comidas)), totales: totales(filas),
       objetivos: sinMetas ? null : objetivos(perfil, peso_kg, np), plan_del_dia: comidas,
     });
+  });
+
+  router.get('/historial', (req, res) => {
+    const n = req.query.semanas === undefined ? 8 : Number(req.query.semanas);
+    if (!Number.isInteger(n) || n < 1 || n > 26 || req.query.semanas === '') return falla(res, 400, 'semanas tiene que ser un número entre 1 y 26');
+    const hoy = aFechaLocal(ahora());
+    const lunes = inicioDeSemana(hoy);
+    const desde = sumarDias(lunes, -7 * (n - 1)), hasta = sumarDias(lunes, 6);
+    const registros = db.prepare('SELECT fecha, origen, kcal, prot, carb, grasa, ml FROM nutricion_registro WHERE persona_id = ? AND fecha BETWEEN ? AND ?').all(req.persona, desde, hasta);
+    const planes = new Map(db.prepare('SELECT semana, objetivos FROM nutricion_planes WHERE persona_id = ? AND semana BETWEEN ? AND ?').all(req.persona, desde, hasta).map(f => [f.semana, f.objetivos]));
+    const { perfil, peso_kg } = perfilYPeso(req.persona);
+    const np = leerNp(req.persona);
+    const visible = !planNoVisible(req.persona);
+    const sinMetas = bloqueo(perfil, np) || faltantes(perfil, peso_kg).length || faltaCuestionario(perfil, np).length;
+    const metaDe = semana => {
+      if (!visible) return null;
+      let o = null;
+      if (planes.has(semana)) o = JSON.parse(planes.get(semana));
+      else if (semana === lunes && !sinMetas) o = objetivos(perfil, peso_kg, np);
+      return o ? { kcal: o.kcal, prot: o.prot } : null;
+    };
+    res.json(armarHistorial({ hoy, semanas: n, registros, metaDe }));
   });
 
   router.post('/registro', (req, res) => {
