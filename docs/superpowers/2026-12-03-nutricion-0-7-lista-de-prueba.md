@@ -22,8 +22,8 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
   - Esperado: la comida queda marcada y el anillo y las barras suman sus calorías y macros.
 - [ ] Destildala.
   - Esperado: el registro se borra y los totales vuelven a como estaban.
-- [ ] Tildá una comida y tratá de moverla a otro momento (por ejemplo desde "+ Extra" con el mismo registro).
-  - Esperado: no deja y muestra "Para mover esta comida, destildala y tildala en otro momento".
+- [ ] Para cambiar de momento una comida tildada, destildala y tildala en el otro momento.
+  - Esperado: la app no ofrece mover una comida tildada; al destildarla se borra y al tildarla en el otro momento queda registrada ahí.
 
 ## 3. Cambiar una comida
 
@@ -37,11 +37,18 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 ## 4. Extra por porciones
 
 - [ ] Tocá "+ Extra" en un momento (por ejemplo merienda).
-  - Esperado: abre `/nutricion/registrar?momento=…` con ese momento ya elegido.
+  - Esperado: abre `/nutricion/registrar?momento=…&fecha=…` con ese momento ya elegido en "Momento".
 - [ ] Buscá "manzana", y probá también "MANZANA" y "manzána".
   - Esperado: la búsqueda no distingue acentos ni mayúsculas; tus alimentos y los recientes salen primero.
 - [ ] Con el modo detallado apagado, cargá 2 porciones y guardá.
   - Esperado: vuelve a Hoy y el extra aparece en "Otros registros del día" (o en su momento) y suma al anillo.
+
+- [ ] Tocá "Registrar comida" (debajo del agua, siempre visible) y registrá un alimento sin tocar "Momento".
+  - Esperado: "Momento" arranca en "Sin momento"; al guardar, el alimento aparece en "Otros registros del día".
+- [ ] Entrá desde "+ Extra" de la cena y cambiá "Momento" a "Sin momento" antes de guardar.
+  - Esperado: el alimento va a "Otros registros del día", no a la cena.
+- [ ] Probá cargar más de 3000 g o más de 20 porciones (por ejemplo editando un registro desde otro equipo o la API).
+  - Esperado: el servidor responde con un mensaje en español ("La cantidad no puede pasar de 3000 g" o "… de 20 porciones").
 
 ## 5. Modo detallado en gramos
 
@@ -74,6 +81,12 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 
 - [ ] Usá la flecha para ir al día anterior y registrá un extra o tildá una comida.
   - Esperado: se guarda en ese día y no en hoy.
+- [ ] En un día anterior tocá "+ Extra" (o "Registrar comida"), registrá un alimento y guardá.
+  - Esperado: la pantalla de registro dice "Para el …" con ese día; al guardar vuelve a Nutrición en ese mismo día y el alimento aparece ahí, no en hoy.
+- [ ] En un día anterior con más calorías que la meta.
+  - Esperado: dice "Pasaste tu meta de ese día por N kcal".
+- [ ] Dejá la app abierta en Hoy pasada la medianoche y volvé a ella.
+  - Esperado: pasa sola al día nuevo. Si estabas mirando otro día, se queda en ese día.
 - [ ] Seguí hacia atrás.
   - Esperado: se puede ir hasta 7 días para atrás; más allá, la flecha no avanza.
 - [ ] Volvé a hoy.
@@ -87,9 +100,11 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
 ## 10. Persona bloqueada, sin plan o sin cuestionario
 
 - [ ] Con una persona bloqueada (por ejemplo menor de 18), abrí Nutrición.
-  - Esperado: se puede registrar y suma, pero no aparecen metas ni anillo contra meta; sin errores.
+  - Esperado: se puede registrar con "Registrar comida" y suma, pero no aparecen metas, anillo contra meta ni comidas del plan; sin errores.
 - [ ] Con una persona sin plan o sin cuestionario completo, hacé lo mismo.
-  - Esperado: registro libre sin metas; se guarda y se suma.
+  - Esperado: registro libre sin metas, con "Registrar comida"; se guarda y se suma.
+- [ ] Con una persona que tenía plan y después pasa a bloqueada (por ejemplo responde embarazo o lactancia) o deja el cuestionario sin terminar.
+  - Esperado: Hoy deja de mostrar las comidas del plan (lo ya tildado sigue sumando en "Otros registros del día") y no se puede tildar ni cambiar comidas del plan.
 
 ## 11. Rearmar el plan después de tildar
 
@@ -104,18 +119,18 @@ Para probar en la PC y en el celular antes de dar la versión por cerrada. Marc�
   - Esperado: queda un solo registro de esa comida y las calorías se cuentan una sola vez.
 - [ ] Destildala en uno y sincronizá.
   - Esperado: en el otro equipo también queda destildada.
-- [ ] Unificá personas, si tenés dos con registros del mismo día.
+- [ ] Si quedaron personas repetidas (aparece en Ajustes > Cuenta > Unificar), unificalas con registros del mismo día.
   - Esperado: queda una sola fila por comida.
 
 ## 13. Textos fijos
 
-- [ ] Confirmá que aparecen tal cual: "Comí esto", "Cambiar", "+ Extra", "+ 250 ml", "Deshacer", "Modo detallado", "Mis alimentos", "No lo encuentro: crear alimento", "en lugar de", "(versión anterior del plan)", "Otros registros del día", "Pasaste tu meta de hoy por N kcal".
+- [ ] Confirmá que aparecen tal cual: "Comí esto", "Cambiar", "+ Extra", "+ 250 ml", "Deshacer", "Modo detallado", "Mis alimentos", "Registrar comida", "Sin momento", "No lo encuentro: crear alimento", "en lugar de", "(versión anterior del plan)", "Otros registros del día", "Pasaste tu meta de hoy por N kcal".
 - [ ] Revisá que en ninguna pantalla aparezcan "dieta" ni "tratamiento".
 
 ## 14. Resultados de verificación automática
 
 | Comando | Resultado |
 | --- | --- |
-| `npm test` (servidor) | 666 pasaron, 0 fallaron |
-| `npm --prefix client test` | 42 archivos, 418 pruebas pasaron, 0 fallaron |
+| `npm test` (servidor) | 669 pasaron, 0 fallaron |
+| `npm --prefix client test` | 42 archivos, 430 pruebas pasaron, 0 fallaron |
 | `npm run build` (raíz) | OK: `tsc -b` sin errores y `vite build` genera `client/dist` |
