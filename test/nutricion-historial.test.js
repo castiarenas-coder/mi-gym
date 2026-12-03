@@ -142,13 +142,25 @@ test('los registros llegan como días y promedios; el futuro no suma', async () 
   assert.equal(r[1].dias_anotados, 0);
 });
 
-test('una persona bloqueada ve sus días pero ninguna meta', async () => {
-  const id = await persona('Bloqueada', { plan: false, datos: { ...DATOS, condicion: true } });
+test('una persona bloqueada con plan guardado ve sus días pero ninguna meta', async () => {
+  const id = await persona('Bloqueada');
+  assert.ok((await historial(id)).json.semanas[0].meta); // elegible: la meta del plan se ve
   await anotar(id, LUNES, 1500);
+  assert.equal((await api(id, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, condicion: true } } })).status, 200);
   const r = (await historial(id)).json.semanas;
   assert.ok(r.every(x => x.meta === null));
   assert.equal(r[0].dias[0].kcal, 1500);
   assert.deepEqual(r[0].promedio, { kcal: 1500, prot: 10 });
+});
+
+test('con el cuestionario incompleto y un plan guardado antes, ninguna semana trae meta', async () => {
+  const id = await persona('Incompleta');
+  assert.ok((await historial(id)).json.semanas[0].meta);
+  await anotar(id, LUNES, 1500);
+  assert.equal((await api(id, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, completo: false } } })).status, 200);
+  const r = (await historial(id)).json.semanas;
+  assert.ok(r.every(x => x.meta === null));
+  assert.equal(r[0].dias[0].kcal, 1500);
 });
 
 test('no se ven los registros de otra persona', async () => {
