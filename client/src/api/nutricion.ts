@@ -18,14 +18,17 @@ export function useNutriPerfil() {
   return useQuery({ queryKey: ['nutricion', 'perfil'], queryFn: () => api<PerfilNutri>('/nutricion/perfil') })
 }
 
-/** Guarda el cuestionario completo (reemplaza todo) y refresca el perfil y los planes. */
+/** La lista de compras y el historial (metas) salen del plan y del perfil: si ellos cambian, hay que pedirlos de nuevo. */
+const refrescarDerivados = (qc: QueryClient) => Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'compras'] }), qc.invalidateQueries({ queryKey: ['nutricion', 'historial'] })])
+
+/** Guarda el cuestionario completo (reemplaza todo) y refresca el perfil, los planes y lo que sale de ellos. */
 export function useGuardarNutriPerfil() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (datos: DatosNutri) => enviar<PerfilNutri>('PUT', '/nutricion/perfil', datos),
     onSuccess: perfil => {
       qc.setQueryData(['nutricion', 'perfil'], perfil)
-      return Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'plan'] }), qc.invalidateQueries({ queryKey: ['perfil'] })])
+      return Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'plan'] }), qc.invalidateQueries({ queryKey: ['perfil'] }), refrescarDerivados(qc)])
     },
   })
 }
@@ -67,7 +70,7 @@ export function useArmarPlan() {
     mutationFn: (semana: string) => enviar<PlanNutri>('POST', '/nutricion/planes', { semana, regenerar: true }),
     onSuccess: (plan, semana) => {
       qc.setQueryData(['nutricion', 'plan', semana], plan)
-      return qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] })
+      return Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] }), refrescarDerivados(qc)])
     },
   })
 }
@@ -79,7 +82,7 @@ export function useRegenerarPlan() {
     mutationFn: (semana: string) => enviar<PlanNutri>('POST', '/nutricion/planes', { semana, regenerar: true }),
     onSuccess: (plan, semana) => {
       qc.setQueryData(['nutricion', 'plan', semana], plan)
-      return qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] })
+      return Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'perfil'] }), refrescarDerivados(qc)])
     },
   })
 }
@@ -107,7 +110,7 @@ export function useRegistro(fecha: string) {
   })
 }
 
-const refrescarRegistro = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['nutricion', 'registro'] })
+const refrescarRegistro = (qc: QueryClient) => Promise.all([qc.invalidateQueries({ queryKey: ['nutricion', 'registro'] }), qc.invalidateQueries({ queryKey: ['nutricion', 'historial'] })])
 
 export function useRegistrar() {
   const qc = useQueryClient()
