@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, enviar } from './cliente'
-import type { AlimentoCatalogo, CreditoFoto, DatosNutri, PerfilNutri, PlanNutri, RecetaDetalle } from './tipos'
+import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, MomentoComida, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
 
 const dos = (n: number) => String(n).padStart(2, '0')
 
@@ -90,4 +90,78 @@ export function useReceta(id: string | undefined) {
 
 export function useCreditos() {
   return useQuery({ queryKey: ['nutricion', 'creditos'], queryFn: () => api<CreditoFoto[]>('/nutricion/creditos'), staleTime: 10 * 60_000 })
+}
+
+/** Suma `n` días (hora local) a una fecha 'AAAA-MM-DD'. */
+export function sumarDias(fecha: string, n: number): string {
+  const [a, m, d] = fecha.split('-').map(Number)
+  const f = new Date(a, m - 1, d + n)
+  return `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`
+}
+
+// ---- Registro de comidas ----
+export function useRegistro(fecha: string) {
+  return useQuery({
+    queryKey: ['nutricion', 'registro', fecha],
+    queryFn: () => api<RegistroDia>(`/nutricion/registro?fecha=${encodeURIComponent(fecha)}`),
+  })
+}
+
+const refrescarRegistro = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['nutricion', 'registro'] })
+
+export function useRegistrar() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (cuerpo: NuevoRegistro) => enviar<Registro>('POST', '/nutricion/registro', cuerpo),
+    onSuccess: () => refrescarRegistro(qc),
+  })
+}
+
+export function useEditarRegistro() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ uid, ...cambios }: { uid: string; cantidad?: number; unidad?: string; momento?: MomentoComida }) =>
+      enviar<Registro>('PATCH', `/nutricion/registro/${encodeURIComponent(uid)}`, cambios),
+    onSuccess: () => refrescarRegistro(qc),
+  })
+}
+
+export function useBorrarRegistro() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (uid: string) => enviar<void>('DELETE', `/nutricion/registro/${encodeURIComponent(uid)}`),
+    onSuccess: () => refrescarRegistro(qc),
+  })
+}
+
+/** Opciones para cambiar una comida del plan (hasta 3 recetas equivalentes). */
+export function useCambios(semana: string, fecha: string, momento: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: ['nutricion', 'cambios', semana, fecha, momento],
+    queryFn: () => api<{ opciones: OpcionCambio[] }>(`/nutricion/cambios?semana=${semana}&fecha=${fecha}&momento=${momento}`),
+    enabled: habilitado,
+    retry: false,
+  })
+}
+
+// ---- Alimentos libres ("Mis alimentos") ----
+export function usePropios() {
+  return useQuery({ queryKey: ['nutricion', 'propios'], queryFn: () => api<AlimentoPropio[]>('/nutricion/propios') })
+}
+
+export function useGuardarPropio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ uid, ...datos }: Partial<DatosPropio> & { uid?: string }) =>
+      uid ? enviar<AlimentoPropio>('PATCH', `/nutricion/propios/${encodeURIComponent(uid)}`, datos) : enviar<AlimentoPropio>('POST', '/nutricion/propios', datos),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['nutricion', 'propios'] }),
+  })
+}
+
+export function useBorrarPropio() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (uid: string) => enviar<void>('DELETE', `/nutricion/propios/${encodeURIComponent(uid)}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['nutricion', 'propios'] }),
+  })
 }

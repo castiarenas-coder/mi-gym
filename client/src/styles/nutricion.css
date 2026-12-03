@@ -34,7 +34,7 @@
 /* Hoy, semana, comida y créditos */
 .nutri-pagina { max-width: 760px; margin: 0 auto; width: 100%; }
 .nutri-meta { margin: 0; font-size: 1.4rem; font-weight: 800; }
-.nutri-agua { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--texto-suave); }
+.nutri-agua { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--texto-suave); }
 .nutri-aviso { font-size: 0.85rem; }
 .nutri-bloqueo { margin: 0; font-weight: 700; }
 .nutri-faltan { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
@@ -75,3 +75,24 @@
   .nutri-pagina:has(.nutri-semana) { max-width: var(--ancho-max); }
   .nutri-semana { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 }
+
+/* Registro del día */
+.nutri-dia-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nutri-dia-nav .bloque__titulo { margin: 0; text-transform: capitalize; text-align: center; flex: 1; }
+.nutri-anillo { display: flex; align-items: center; gap: 16px; }
+.nutri-anillo__svg { width: 96px; height: 96px; flex: none; }
+.nutri-anillo__texto { display: grid; gap: 4px; }
+.nutri-pasaste { margin: 0; font-weight: 700; color: var(--aviso); }
+.nutri-comida-registro { display: grid; gap: 8px; padding: 0 10px 10px; }
+.nutri-comida-registro .nutri-comida { padding: 10px 0 0; }
+.nutri-comida-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nutri-fila--chica { font-weight: 700; }
+.nutri-registrada { margin: 0; }
+.nutri-version { margin-left: 6px; font-size: 0.85rem; color: var(--aviso); }
+.nutri-extras { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nutri-extra { display: flex; align-items: center; gap: 10px; }
+.nutri-extra__nombre { flex: 1; min-width: 0; }
+.nutri-extra__kcal { color: var(--texto-suave); white-space: nowrap; }
+.nutri-opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nutri-cambio { display: flex; align-items: center; gap: 10px; }
+.nutri-cambio__texto { display: grid; gap: 2px; flex: 1; min-width: 0; }

@@ -419,3 +419,62 @@ export interface PlanNutri {
 }
 
 export interface CreditoFoto { id: string; autor: string; licencia: string; licencia_url: string | null; original_url: string; /** Cambio hecho a la foto (por ejemplo 'redimensionada'). */ nota?: string }
+
+// ---- Registro de comidas ----
+export type OrigenRegistro = 'plan' | 'cambio' | 'alimento' | 'propio' | 'agua'
+export interface Registro {
+  uid: string
+  origen: OrigenRegistro
+  momento: MomentoComida | null
+  nombre: string
+  cantidad: number | null
+  unidad: string | null
+  gramos: number | null
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  ml: number | null
+  receta_id: string | null
+  alimento_id: string | null
+  propio_uid: string | null
+  reemplaza: string | null
+  version_anterior: boolean
+}
+export interface TotalesRegistro { kcal: number; prot: number; carb: number; grasa: number; ml: number }
+export interface RegistroDia {
+  fecha: string
+  items: Registro[]
+  totales: TotalesRegistro
+  /** null si la persona está bloqueada o le faltan datos. */
+  objetivos: ObjetivosNutri | null
+  plan_del_dia: ComidaPlan[] | null
+}
+export interface OpcionCambio {
+  receta_id: string
+  nombre: string
+  foto: string | null
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+  items: ItemComida[]
+}
+export interface AlimentoPropio {
+  uid: string
+  nombre: string
+  porcion_texto: string | null
+  porcion_g: number | null
+  kcal: number
+  prot: number
+  carb: number
+  grasa: number
+}
+export type DatosPropio = Omit<AlimentoPropio, 'uid'>
+/** Cuerpo de POST /nutricion/registro (según `origen`). */
+export type NuevoRegistro =
+  | { fecha: string; origen: 'plan'; semana: string; momento: MomentoComida }
+  | { fecha: string; origen: 'cambio'; semana: string; momento: MomentoComida; receta_id: string }
+  | { fecha: string; origen: 'alimento'; alimento_id: string; cantidad: number; unidad: string; momento?: MomentoComida }
+  | { fecha: string; origen: 'propio'; propio_uid: string; cantidad: number; unidad: string; momento?: MomentoComida }
+  | { fecha: string; origen: 'agua'; ml: number }
