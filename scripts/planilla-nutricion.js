@@ -7,7 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cargarCatalogo, etiquetasReceta } from '../server/nutricion/catalogo.js';
 
 const SALIDA = fileURLToPath(new URL('../docs/nutricion/catalogo-revision.csv', import.meta.url));
-const COLUMNAS = ['id', 'nombre', 'grupo', 'porcion', 'g', 'kcal', 'prot', 'carb', 'grasa', 'tags', 'alergenos', 'fdc_id', 'revisar', 'foto_commons'];
+const COLUMNAS = ['id', 'nombre', 'grupo', 'porcion', 'g', 'kcal', 'prot', 'carb', 'grasa', 'tags', 'alergenos', 'fdc_id', 'revisar', 'foto_commons',
+  'compra_gondola', 'compra_despensa', 'compra_factor', 'compra_unidad', 'compra_paso', 'compra_g_unidad', 'compra_ml_por_g', 'compra_nombre', 'compra_envase'];
 
 // Excel con configuración regional argentina espera la coma decimal.
 const num = (n) => String(n).replace('.', ',');
@@ -17,6 +18,12 @@ const celda = (v) => {
 };
 const fila = (valores) => valores.map(celda).join(';');
 const linkCommons = (archivo) => (archivo ? `https://commons.wikimedia.org/wiki/${encodeURI(archivo.replaceAll(' ', '_'))}` : '');
+
+const opcional = (n) => (n === undefined ? '' : num(n));
+const columnasCompra = (c) => [
+  c.gondola, c.despensa ? 'si' : '', opcional(c.factor), c.unidad ?? '', opcional(c.paso), opcional(c.g_unidad), opcional(c.ml_por_g),
+  c.nombre ?? '', c.envase ? `${c.envase.texto} (${c.envase.g})` : '',
+];
 
 export function armarPlanilla({ alimentos, recetas, fotos } = {}) {
   const cat = cargarCatalogo({ alimentos, recetas, fotos });
@@ -28,6 +35,7 @@ export function armarPlanilla({ alimentos, recetas, fotos } = {}) {
       num(a.por100.kcal), num(a.por100.prot), num(a.por100.carb), num(a.por100.grasa),
       a.tags.join(','), a.alergenos.join(','), a.fdc_id ?? '', a.revisar ? 'si' : '',
       linkCommons(fotosMapa[a.foto]?.archivo),
+      ...columnasCompra(a.compra),
     ]));
   }
   lineas.push('', fila(['receta', 'id', 'nombre', 'momentos', 'ingredientes']));

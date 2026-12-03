@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { cargarCatalogo, etiquetasReceta, VERSION_CATALOGO } from '../server/nutricion/catalogo.js';
+import { cargarCatalogo, etiquetasReceta, VERSION_CATALOGO, GONDOLAS, UNIDADES_COMPRA } from '../server/nutricion/catalogo.js';
 
 const leer = (n) => JSON.parse(fs.readFileSync(new URL(`../server/nutricion/${n}.json`, import.meta.url), 'utf8'));
 const alimentos = leer('alimentos');
@@ -100,6 +100,53 @@ test('un catalogo invalido lanza error', () => {
   const rango = base();
   rango.recetas[0].componentes[0].min_g = rango.recetas[0].componentes[0].g_base + 1;
   assert.throws(() => cargarCatalogo(rango), /rango/);
+  const sinCompra = base();
+  delete sinCompra.alimentos[0].compra;
+  assert.throws(() => cargarCatalogo(sinCompra), /compra/);
+  const gondola = base();
+  gondola.alimentos[0].compra.gondola = 'feria';
+  assert.throws(() => cargarCatalogo(gondola), /gondola/);
+  const factor = base();
+  factor.alimentos[0].compra.factor = 5;
+  assert.throws(() => cargarCatalogo(factor), /factor/);
+  const sinGUnidad = base();
+  const huevo = sinGUnidad.alimentos.find(a => a.id === 'huevo');
+  delete huevo.compra.g_unidad;
+  assert.throws(() => cargarCatalogo(sinGUnidad), /g_unidad/);
+  const despensa = base();
+  const aceite = despensa.alimentos.find(a => a.id === 'aceite-oliva');
+  aceite.compra.factor = 1;
+  assert.throws(() => cargarCatalogo(despensa), /despensa/);
+  const mlPorG = base();
+  mlPorG.alimentos.find(a => a.id === 'leche-entera').compra.ml_por_g = 0;
+  assert.throws(() => cargarCatalogo(mlPorG), /ml_por_g/);
+});
+
+test('cada alimento tiene compra válido', () => {
+  for (const a of alimentos) {
+    const c = a.compra;
+    assert.ok(c, `${a.id}: falta compra`);
+    assert.ok(GONDOLAS.includes(c.gondola), `${a.id}: gondola`);
+    if (c.despensa) continue;
+    assert.ok(c.factor >= 0.2 && c.factor <= 3, `${a.id}: factor`);
+    assert.ok(UNIDADES_COMPRA.includes(c.unidad), `${a.id}: unidad`);
+    assert.ok(c.paso > 0, `${a.id}: paso`);
+    if (c.unidad === 'u') assert.ok(c.g_unidad > 0, `${a.id}: g_unidad`);
+  }
+});
+
+test('valores de referencia de compra', () => {
+  const por = (id) => alimentos.find(a => a.id === id).compra;
+  const arroz = por('arroz-blanco');
+  assert.equal(arroz.factor, 0.4);
+  assert.equal(arroz.unidad, 'g');
+  assert.equal(arroz.paso, 100);
+  assert.equal(arroz.nombre, 'Arroz');
+  assert.equal(por('huevo').unidad, 'u');
+  assert.equal(por('huevo').g_unidad, 50);
+  assert.equal(por('leche-entera').unidad, 'ml');
+  assert.equal(por('aceite-oliva').despensa, true);
+  assert.equal(por('mate-cocido').despensa, true);
 });
 
 test('los textos del catalogo no usan palabras prohibidas', () => {
@@ -112,8 +159,9 @@ test('la planilla de revision sale con BOM, separador ";" y las recetas al final
   const csv = armarPlanilla();
   assert.equal(csv.charCodeAt(0), 0xFEFF);
   const lineas = csv.slice(1).split('\r\n');
-  assert.equal(lineas[0], 'id;nombre;grupo;porcion;g;kcal;prot;carb;grasa;tags;alergenos;fdc_id;revisar;foto_commons');
+  assert.equal(lineas[0], 'id;nombre;grupo;porcion;g;kcal;prot;carb;grasa;tags;alergenos;fdc_id;revisar;foto_commons;compra_gondola;compra_despensa;compra_factor;compra_unidad;compra_paso;compra_g_unidad;compra_ml_por_g;compra_nombre;compra_envase');
   assert.ok(lineas.some(l => l.startsWith('arroz-blanco;')));
+  assert.ok(lineas.find(l => l.startsWith('arroz-blanco;')).endsWith(';almacen;;0,4;g;100;;;Arroz;paquete de 1 kg (1000)'));
   assert.equal(lineas.filter(l => l.startsWith('receta;') && l !== 'receta;id;nombre;momentos;ingredientes').length, recetas.length);
   assert.ok(lineas.includes('receta;id;nombre;momentos;ingredientes'));
 });

@@ -12,6 +12,8 @@ export const ALERGENOS = ['gluten', 'leche', 'huevo', 'mani', 'frutos_secos', 'p
 export const CARNES = ['vaca', 'pollo', 'cerdo', 'pescado'];
 export const TOLERANCIA_KCAL = 20;
 export const ROLES = ['proteina', 'carbo', 'grasa', 'libre'];
+export const GONDOLAS = ['verduleria', 'carniceria', 'pescaderia', 'lacteos', 'almacen', 'panaderia', 'bebidas'];
+export const UNIDADES_COMPRA = ['g', 'ml', 'u'];
 
 const leer = (nombre) => JSON.parse(fs.readFileSync(new URL(`./${nombre}.json`, import.meta.url), 'utf8'));
 
@@ -23,6 +25,28 @@ export function etiquetasReceta(receta, alimentos) {
   const carnes = CARNES.filter(c => items.some(a => a.carne === c));
   const costo = Math.max(...items.map(a => a.costo));
   return { tags, alergenos, costo, carnes };
+}
+
+// Datos para la lista de compras: góndola, conversión a crudo/comprable y redondeo. Los de despensa solo llevan góndola.
+function validarCompra(a, err) {
+  const c = a.compra;
+  if (!c || typeof c !== 'object') { err(`${a.id}: falta compra`); return; }
+  if (!GONDOLAS.includes(c.gondola)) err(`${a.id}: gondola inválida en compra (${c.gondola})`);
+  if (c.nombre !== undefined && (typeof c.nombre !== 'string' || !c.nombre.trim())) err(`${a.id}: compra.nombre inválido`);
+  if (c.despensa !== undefined && c.despensa !== true) err(`${a.id}: compra.despensa debe ser true`);
+  if (c.despensa) {
+    for (const k of ['factor', 'unidad', 'paso', 'g_unidad', 'ml_por_g', 'envase']) {
+      if (c[k] !== undefined) err(`${a.id}: compra de despensa no admite ${k}`);
+    }
+    return;
+  }
+  if (!(Number.isFinite(c.factor) && c.factor >= 0.2 && c.factor <= 3)) err(`${a.id}: compra.factor debe estar entre 0,2 y 3`);
+  if (!UNIDADES_COMPRA.includes(c.unidad)) err(`${a.id}: compra.unidad inválida (${c.unidad})`);
+  if (!(c.paso > 0)) err(`${a.id}: compra.paso inválido`);
+  if (c.unidad === 'u' && !(c.g_unidad > 0)) err(`${a.id}: compra.g_unidad requerido para unidad u`);
+  if (c.g_unidad !== undefined && !(c.g_unidad > 0)) err(`${a.id}: compra.g_unidad inválido`);
+  if (c.ml_por_g !== undefined && !(c.ml_por_g > 0)) err(`${a.id}: compra.ml_por_g inválido`);
+  if (c.envase !== undefined && (typeof c.envase?.texto !== 'string' || !c.envase.texto.trim() || !(c.envase.g > 0))) err(`${a.id}: compra.envase inválido`);
 }
 
 function validar({ alimentos, recetas, fotos }) {
@@ -65,6 +89,7 @@ function validar({ alimentos, recetas, fotos }) {
       if (!Number.isInteger(a.fdc_id)) err(`${a.id}: fuente usda sin fdc_id entero`);
     } else if (a.fuente !== 'rotulo') err(`${a.id}: fuente inválida (${a.fuente})`);
     if (a.foto && !fotos[a.foto]) err(`${a.id}: foto ${a.foto} no está en fotos.json`);
+    validarCompra(a, err);
   }
 
   const idsRecetas = new Set();
