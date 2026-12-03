@@ -186,3 +186,10 @@ test('GET /compras: bloqueada o con cuestionario incompleto', async () => {
   assert.equal(e.status, 400);
   assert.deepEqual(e.json.faltan, ['cuestionario']);
 });
+
+test('cantidadCompra con el catálogo real: un pote de yogur de 190 g es 1 pote', () => {
+  const yogur = catalogo.alimentos.get('yogur-entero');
+  const r = cantidadCompra(190, yogur);
+  assert.equal(r.detalle_texto, '1 pote de 190 g');
+  assert.equal(r.cantidad_texto, '190 g');
+});

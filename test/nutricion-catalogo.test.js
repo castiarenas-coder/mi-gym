@@ -201,3 +201,12 @@ test('complemento: booleano si está, y hay complementos para cada restricción'
     assert.ok(con.some(a => a.por100.prot * 4 / a.por100.kcal >= 0.3), `${t}: sin complemento proteico`);
   }
 });
+
+test('con envase, el paso de compra divide al envase (no se ofrece medio pote de más)', () => {
+  const conEnvase = alimentos.filter(a => a.compra?.envase);
+  assert.ok(conEnvase.length > 0);
+  for (const a of conEnvase) {
+    const { paso, envase } = a.compra;
+    assert.equal(envase.g % paso, 0, `${a.id}: envase ${envase.g} no es múltiplo del paso ${paso}`);
+  }
+});

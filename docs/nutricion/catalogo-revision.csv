@@ -17,7 +17,7 @@ tapa-empanada;Tapa de empanada;cereales;1 tapa;45;330;7;50;11;vegetariano;gluten
 pan-rallado;Pan rallado;cereales;1 cucharada sopera;10;375;12;72;4;vegano,vegetariano,sin_lactosa;gluten;;si;https://commons.wikimedia.org/wiki/File:Bread_Crumbs_in_Bowl.jpg;almacen;si;;;;;;;
 nioquis;Ñoquis de papa (cocidos);cereales;1 plato;200;130;3;27;0,6;vegetariano;gluten,huevo,leche;;si;https://commons.wikimedia.org/wiki/File:Gnocchi_di_ricotta_burro_e_salvia.jpg;almacen;;0,9;g;100;;;Ñoquis de papa;paquete de 500 g (500)
 pan-hamburguesa;Pan de hamburguesa;cereales;1 unidad;50;270;9;49;4;vegetariano;gluten,huevo,leche,soja;;si;;panaderia;;1;u;1;50;;Panes de hamburguesa;
-granola;Granola;cereales;3 cucharadas soperas;30;430;9;65;15;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;https://commons.wikimedia.org/wiki/File:Granola_Honey_and_Vanilla.jpg;almacen;;1;g;100;;;;paquete de 350 g (350)
+granola;Granola;cereales;3 cucharadas soperas;30;430;9;65;15;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;https://commons.wikimedia.org/wiki/File:Granola_Honey_and_Vanilla.jpg;almacen;;1;g;350;;;;paquete de 350 g (350)
 barra-cereal;Barra de cereal;cereales;1 barra;25;400;6;70;11;vegetariano;gluten,frutos_secos,mani,leche,soja;;si;;almacen;;1;u;1;25;;Barras de cereal;
 lentejas-cocidas;Lentejas (cocidas);legumbres;1 taza;200;116;9,02;20,13;0,38;vegano,vegetariano,sin_tacc,sin_lactosa;;172421;;https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Cooked_Lentils_with_Caramelized_Onions.jpg;almacen;;0,4;g;100;;;Lentejas secas;paquete de 500 g (500)
 garbanzos-cocidos;Garbanzos (cocidos);legumbres;1 taza;165;164;8,86;27,42;2,59;vegano,vegetariano,sin_tacc,sin_lactosa;;173757;;https://commons.wikimedia.org/wiki/File:Chickpeas_-_The_Coconut_Island_2025-10-05.jpg;almacen;;0,4;g;100;;;Garbanzos secos;paquete de 500 g (500)
@@ -49,7 +49,7 @@ apio;Apio;verduras;1 tallo;40;14;0,69;2,97;0,17;vegano,vegetariano,sin_tacc,sin_
 puerro;Puerro;verduras;1 unidad;90;61;1,5;14,15;0,3;vegano,vegetariano,sin_tacc,sin_lactosa;;169246;;;verduleria;;1;u;1;150;;Puerros;
 rucula;Rúcula;verduras;1 taza;20;25;2,58;3,65;0,66;vegano,vegetariano,sin_tacc,sin_lactosa;;169387;;https://commons.wikimedia.org/wiki/File:Eruca_sativa_1_IP0206101.jpg;verduleria;;1;g;100;;;;
 tomate;Tomate;verduras;1 unidad mediana;120;18;0,88;3,89;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;170457;;;verduleria;;1;u;1;150;;;
-tomate-triturado;Tomate triturado (envasado);verduras;1/2 taza;120;24;1,3;4,5;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;;almacen;;1;g;100;;;Tomate triturado;caja de 520 g (520)
+tomate-triturado;Tomate triturado (envasado);verduras;1/2 taza;120;24;1,3;4,5;0,2;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;;almacen;;1;g;520;;;Tomate triturado;caja de 520 g (520)
 papa;Papa;verduras;1 unidad mediana;150;77;2,05;17,49;0,09;vegano,vegetariano,sin_tacc,sin_lactosa;;170026;;;verduleria;;1;g;250;;;;
 batata;Batata;verduras;1 unidad mediana;130;86;1,57;20,12;0,05;vegano,vegetariano,sin_tacc,sin_lactosa;;168482;;;verduleria;;1;g;250;;;;
 choclo;Choclo (maíz dulce);verduras;1 espiga mediana;100;86;3,27;18,7;1,35;vegano,vegetariano,sin_tacc,sin_lactosa;;169998;;https://commons.wikimedia.org/wiki/File:Corn_on_the_cob_(sweet_corn).jpg;verduleria;;1;u;1;250;;Choclos;
@@ -71,14 +71,14 @@ palta;Palta;frutas;1/2 unidad;70;160;2;8,53;14,66;vegano,vegetariano,sin_tacc,si
 pasas-uva;Pasas de uva;frutas;1 cucharada sopera;15;320;3;79;0,5;vegano,vegetariano,sin_tacc,sin_lactosa;;;si;https://commons.wikimedia.org/wiki/File:Raisins_01.jpg;almacen;;1;g;100;;;;
 leche-entera;Leche entera;lacteos;1 taza;240;61;3,15;4,8;3,25;vegetariano,sin_tacc;leche;171265;;;lacteos;;1;ml;500;;0,97;;sachet de 1 L (1000)
 leche-descremada;Leche descremada;lacteos;1 taza;240;34;3,37;4,96;0,08;vegetariano,sin_tacc;leche;171269;;;lacteos;;1;ml;500;;0,97;;sachet de 1 L (1000)
-yogur-entero;Yogur natural entero;lacteos;1 pote;190;61;3,47;4,66;3,25;vegetariano,sin_tacc;leche;171284;;;lacteos;;1;g;100;;;;pote de 190 g (190)
-yogur-descremado;Yogur descremado;lacteos;1 pote;190;40;3,8;5,3;0,2;vegetariano,sin_tacc;leche;;si;;lacteos;;1;g;100;;;;pote de 190 g (190)
-yogur-griego;Yogur griego descremado;lacteos;1 pote;150;73;9,95;3,94;1,92;vegetariano,sin_tacc;leche;170903;;;lacteos;;1;g;100;;;;pote de 150 g (150)
+yogur-entero;Yogur natural entero;lacteos;1 pote;190;61;3,47;4,66;3,25;vegetariano,sin_tacc;leche;171284;;;lacteos;;1;g;190;;;;pote de 190 g (190)
+yogur-descremado;Yogur descremado;lacteos;1 pote;190;40;3,8;5,3;0,2;vegetariano,sin_tacc;leche;;si;;lacteos;;1;g;190;;;;pote de 190 g (190)
+yogur-griego;Yogur griego descremado;lacteos;1 pote;150;73;9,95;3,94;1,92;vegetariano,sin_tacc;leche;170903;;;lacteos;;1;g;150;;;;pote de 150 g (150)
 queso-cremoso;Queso cremoso;lacteos;1 feta;30;299;22,17;2,4;22,14;vegetariano,sin_tacc;leche;170845;;https://commons.wikimedia.org/wiki/File:Mozzarella_cheese.jpg;lacteos;;1;g;100;;;;
 queso-port-salut;Queso port salut;lacteos;1 feta;30;300;24;0;22;vegetariano,sin_tacc;leche;;si;;lacteos;;1;g;100;;;;
 queso-fresco;Queso fresco;lacteos;1 porción;40;200;18;2;13;vegetariano,sin_tacc;leche;;si;;lacteos;;1;g;100;;;;
 queso-rallado;Queso rallado;lacteos;1 cucharada sopera;5;392;35,75;3,22;25;vegetariano,sin_tacc;leche;170848;;;almacen;si;;;;;;;
-queso-untable;Queso untable;lacteos;1 cucharada sopera;20;350;6,15;5,52;34,44;vegetariano,sin_tacc;leche;173418;;;lacteos;;1;g;100;;;;pote de 290 g (290)
+queso-untable;Queso untable;lacteos;1 cucharada sopera;20;350;6,15;5,52;34,44;vegetariano,sin_tacc;leche;173418;;;lacteos;;1;g;290;;;;pote de 290 g (290)
 ricota;Ricota;lacteos;1/2 taza;120;150;7,54;7,27;10,18;vegetariano,sin_tacc;leche;170851;;;lacteos;;1;g;100;;;;
 queso-cottage;Queso cottage;lacteos;1/2 taza;110;98;11,12;3,38;4,3;vegetariano,sin_tacc;leche;172179;;https://commons.wikimedia.org/wiki/File:Cottage_Cheese.jpg;lacteos;;1;g;100;;;;
 crema-leche;Crema de leche;lacteos;1 cucharada sopera;15;340;2,84;2,84;36,08;vegetariano,sin_tacc;leche;170859;;;lacteos;;1;g;100;;;;pote de 200 g (200)
@@ -94,7 +94,7 @@ jamon-cocido;Jamón cocido;carnes;2 fetas;40;110;17;1;4;sin_tacc,sin_lactosa;;;s
 huevo;Huevo;huevos;1 unidad;50;143;12,56;0,72;9,51;vegetariano,sin_tacc,sin_lactosa;huevo;171287;;https://commons.wikimedia.org/wiki/File:Hard_boiled_eggs_for_thit_heo_kho,_peeled.jpg;lacteos;;1;u;1;50;;Huevos;
 aceite-oliva;Aceite de oliva;aceites;1 cucharadita;5;884;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171413;;;almacen;si;;;;;;;
 aceite-maiz;Aceite de maíz;aceites;1 cucharadita;5;900;0;0;100;vegano,vegetariano,sin_tacc,sin_lactosa;;171029;;https://commons.wikimedia.org/wiki/File:Cooking_oil.jpg;almacen;si;;;;;;;
-mayonesa;Mayonesa;aceites;1 cucharada sopera;15;680;0,96;0,57;74,85;vegetariano,sin_tacc,sin_lactosa;huevo;171009;;https://commons.wikimedia.org/wiki/File:Mayonnaise_(1).jpg;almacen;;1;g;100;;;;pote de 250 g (250)
+mayonesa;Mayonesa;aceites;1 cucharada sopera;15;680;0,96;0,57;74,85;vegetariano,sin_tacc,sin_lactosa;huevo;171009;;https://commons.wikimedia.org/wiki/File:Mayonnaise_(1).jpg;almacen;;1;g;250;;;;pote de 250 g (250)
 almendras;Almendras;frutos_secos;1 puñado;25;579;21,15;21,55;49,93;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170567;;https://commons.wikimedia.org/wiki/File:Almonds_-_in_shell,_shell_cracked_open,_shelled,_blanched.jpg;almacen;;1;g;100;;;;
 nueces;Nueces;frutos_secos;5 mitades;20;654;15,23;13,71;65,21;vegano,vegetariano,sin_tacc,sin_lactosa;frutos_secos;170187;;https://commons.wikimedia.org/wiki/File:Juglans_regia_2009_G2.jpg;almacen;;1;g;100;;;;
 mani;Maní (crudo);frutos_secos;1 puñado;30;567;25,8;16,13;49,24;vegano,vegetariano,sin_tacc,sin_lactosa;mani;172430;;https://commons.wikimedia.org/wiki/File:Peanuts_(Arachis_hypogaea)_-_in_shell,_shell_cracked_open,_shelled,_peeled.jpg;almacen;;1;g;100;;;Maní;
