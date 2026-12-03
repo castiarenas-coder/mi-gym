@@ -5,6 +5,7 @@ import { aFechaLocal, diaLocal, edadDesde, fechaValida, inicioDeSemana, sumarDia
 import { normalizar } from '../normalizar.js';
 import { ALERGENOS, CARNES, GRUPOS, TAGS, etiquetasReceta } from '../nutricion/catalogo.js';
 import { listaCompras } from '../nutricion/compras.js';
+import { nombreArchivo, registroACsv } from '../nutricion/exportar.js';
 import { armarHistorial } from '../nutricion/historial.js';
 import { uidPlan, valoresAlimento, valoresPropio, valoresComidaPlan, valoresCambio, reescalar, totales } from '../nutricion/registro.js';
 import { HUECO, ORDEN, bloqueo, candidatas, faltaCuestionario, faltantes, generarPlan, momentosValidos, objetivos, traducirObjetivo } from '../nutricion/motor.js';
@@ -292,6 +293,15 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       return o ? { kcal: o.kcal, prot: o.prot } : null;
     };
     res.json(armarHistorial({ hoy, semanas: n, registros, metaDe }));
+  });
+
+  // ---- Exportar todo el registro de la persona a CSV (descarga) ----
+  router.get('/registro/exportar', (req, res) => {
+    const filas = db.prepare('SELECT id, fecha, momento, origen, nombre, cantidad, unidad, gramos, kcal, prot, carb, grasa, ml FROM nutricion_registro WHERE persona_id = ?').all(req.persona);
+    const { nombre } = db.prepare('SELECT nombre FROM personas WHERE id = ?').get(req.persona);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${nombreArchivo(nombre, aFechaLocal(ahora()))}"`);
+    res.send(registroACsv(filas));
   });
 
   router.post('/registro', (req, res) => {

@@ -17,7 +17,12 @@ function texto(valor, max) {
 /** Middleware: deja la persona activa en req.persona (id). Responde 400 si falta o no existe. */
 export function conPersona(db) {
   return (req, res, next) => {
-    const crudo = req.get('x-persona');
+    let crudo = req.get('x-persona');
+    // Un enlace de descarga no puede mandar encabezados: en GET y sin X-Persona se acepta ?persona=, con la misma validación.
+    // Los cambios (POST, PUT, ...) siguen exigiendo el encabezado.
+    if (crudo === undefined && req.method === 'GET' && req.query.persona !== undefined) {
+      crudo = typeof req.query.persona === 'string' ? req.query.persona : 'x';
+    }
     if (crudo === undefined || crudo === '') {
       const todas = db.prepare('SELECT id FROM personas LIMIT 2').all();
       if (todas.length !== 1) return falla(res, 400, 'Elegí quién entrena (falta el encabezado X-Persona)');

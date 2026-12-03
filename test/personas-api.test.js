@@ -45,6 +45,22 @@ test('con varias personas hace falta X-Persona y debe existir', async () => {
   assert.equal((await s.pedir('/api/salud')).status, 200);
 });
 
+test('?persona= vale solo en GET y solo si falta el encabezado X-Persona', async () => {
+  const ana = await anaId();
+  assert.equal((await s.pedir(`/api/rutinas?persona=${ana}`)).status, 200, 'GET sin encabezado usa la URL');
+  assert.equal((await s.pedir('/api/rutinas?persona=999')).status, 400);
+  assert.equal((await s.pedir('/api/rutinas?persona=999')).json.error, 'La persona elegida no existe');
+  assert.equal((await s.pedir('/api/rutinas?persona=abc')).status, 400);
+  assert.equal((await s.pedir('/api/rutinas?persona=1&persona=2')).status, 400, 'repetido no vale');
+  assert.equal((await s.pedir('/api/rutinas?persona=')).status, 400, 'vacío = sin elegir, con varias personas');
+  const conAmbos = (await api(1, `/api/rutinas?persona=${ana}`)).json;
+  assert.deepEqual(conAmbos, (await api(1, '/api/rutinas')).json, 'el encabezado manda sobre la URL');
+  assert.equal((await api(999, `/api/rutinas?persona=${ana}`)).status, 400, 'encabezado inválido no cae a la URL');
+  for (const m of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+    assert.equal((await s.pedir(`/api/rutinas?persona=${ana}`, { method: m, body: m === 'DELETE' ? undefined : { nombre: 'x', dias: ['A'] } })).status, 400, m);
+  }
+});
+
 test('rutinas, medidas, perfil y favoritos son de cada persona', async () => {
   const ana = await anaId();
   const r = (await api(1, '/api/rutinas', { method: 'POST', body: { nombre: 'Mía', dias: ['A'] } })).json;
