@@ -141,6 +141,27 @@ describe('SeccionCuenta', () => {
     await waitFor(() => expect(llamadas.find(l => l.ruta === '/api/cuenta/unificar')?.body).toEqual({ conservar: 1, duplicada: 2 }))
   })
 
+  it('ya vinculado: si hay personas repetidas, ofrece unificarlas siempre', async () => {
+    let unificada = false
+    const { llamadas } = montar({ sesion: PRO, vinculado: true }, (_m, u) => {
+      if (u.pathname === '/api/cuenta/vinculo') return { estado: 'ambos_con_datos', vinculado: true, duplicadas: unificada ? [] : [{ conservar: 1, duplicada: 3, nombre: 'Gabriel' }] }
+      if (u.pathname === '/api/cuenta/unificar') { unificada = true; return { ok: true } }
+    })
+    expect(await screen.findByText(/parecen estar repetidas/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Unificar Gabriel' }))
+    await waitFor(() => expect(llamadas.find(l => l.ruta === '/api/cuenta/unificar')?.body).toEqual({ conservar: 1, duplicada: 3 }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Unificar Gabriel' })).not.toBeInTheDocument())
+  })
+
+  it('ya vinculado y sin repetidas: no muestra el bloque de unificar', async () => {
+    montar({ sesion: PRO, vinculado: true }, (_m, u) => {
+      if (u.pathname === '/api/cuenta/vinculo') return { estado: 'ambos_con_datos', vinculado: true, duplicadas: [] }
+    })
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Cuenta' })).toBeInTheDocument())
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByText(/parecen estar repetidas/)).not.toBeInTheDocument()
+  })
+
   it('sesión vencida: sin sesión pero con error, lo muestra como alerta', async () => {
     montar({ sesion: null, error: 'Tu sesión venció. Volvé a iniciar sesión.' })
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión venció. Volvé a iniciar sesión.')

@@ -96,10 +96,16 @@ function ConSesion({ estado, sesion }: { estado: EstadoCuenta; sesion: NonNullab
   const [aBorrar, setABorrar] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [duplicadas, setDuplicadas] = useState<Duplicada[]>([])
+  const [descartadas, setDescartadas] = useState<string[]>([])
   const alFallar = (e: Error) => setError(e.message)
 
   const pro = sesion.plan === 'pro'
   const listo = pro && sesion.consentimiento === true
+  // Ya vinculado: las repetidas se piden siempre, así la opción de unificar no se pierde después de juntar.
+  const vinculo = useVinculo(listo && estado.vinculado)
+  const clave = (d: Duplicada) => `${d.conservar}-${d.duplicada}`
+  const repetidas = [...duplicadas, ...(vinculo.data?.duplicadas ?? [])]
+    .filter((d, i, todas) => todas.findIndex(x => clave(x) === clave(d)) === i && !descartadas.includes(clave(d)))
   return (
     <>
       <p className="bloque__ayuda">{sesion.email ? <>Sesión iniciada como <strong>{sesion.email}</strong></> : 'Sesión iniciada en la cuenta de la PC.'}</p>
@@ -109,7 +115,7 @@ function ConSesion({ estado, sesion }: { estado: EstadoCuenta; sesion: NonNullab
       {listo && (estado.vinculado
         ? <Sincronizacion estado={estado} onError={alFallar} />
         : <Vincular onError={alFallar} onDuplicadas={setDuplicadas} />)}
-      {duplicadas.length > 0 && <Unificar duplicadas={duplicadas} onQuitar={d => setDuplicadas(p => p.filter(x => x !== d))} onError={alFallar} />}
+      {repetidas.length > 0 && <Unificar duplicadas={repetidas} onQuitar={d => { setDescartadas(p => [...p, clave(d)]); setDuplicadas(p => p.filter(x => clave(x) !== clave(d))) }} onError={alFallar} />}
       {error && <p className="aviso aviso--error" role="alert">{error}</p>}
       <div className="acciones">
         <button type="button" className="boton boton--secundario" disabled={salir.isPending} onClick={() => { setError(null); salir.mutate(undefined, { onError: alFallar }) }}>
