@@ -354,7 +354,10 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     const meta = Number(comida.kcal) || 0, prot = Number(comida.prot) || 0;
     const opciones = candidatas(momento, np?.datos, catalogo).recetas
       .filter(r => !delDia.has(r.id))
-      .map(r => ({ receta_id: r.id, nombre: r.nombre, foto: r.foto ?? null, ...(({ kcal, prot: p, carb, grasa, items }) => ({ kcal, prot: p, carb, grasa, items }))(valoresCambio(r, meta, catalogo, prot)) }))
+      .map(r => {
+        const v = valoresCambio(r, meta, catalogo, prot);
+        return { receta_id: r.id, nombre: r.nombre, foto: r.foto ?? null, kcal: v.kcal, prot: v.prot, carb: v.carb, grasa: v.grasa, items: v.items };
+      })
       .sort((a, b) => Math.abs(a.kcal - meta) - Math.abs(b.kcal - meta) || (a.receta_id < b.receta_id ? -1 : a.receta_id > b.receta_id ? 1 : 0))
       .slice(0, 3);
     res.json({ opciones });

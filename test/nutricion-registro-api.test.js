@@ -5,7 +5,7 @@ import { servidorDePrueba } from './helpers.js';
 import { conPersona } from '../server/personas.js';
 import { nutricionRouter } from '../server/routes/nutricion.js';
 import { cargarCatalogo } from '../server/nutricion/catalogo.js';
-import { candidatas } from '../server/nutricion/motor.js';
+import { candidatas, escalar } from '../server/nutricion/motor.js';
 
 // Miércoles 2 de diciembre de 2026 al mediodía; su lunes es 2026-11-30.
 const AHORA = new Date(2026, 11, 2, 12, 0, 0);
@@ -334,6 +334,14 @@ test('cambios: cada opción es aceptada por POST cambio, el orden es determinís
     const d0 = Math.abs(opciones[i - 1].kcal - c.kcal), d1 = Math.abs(opciones[i].kcal - c.kcal);
     assert.ok(d0 < d1 || (d0 === d1 && opciones[i - 1].receta_id < opciones[i].receta_id));
   }
+  const delDia = new Set((await diaPlan(id)).comidas.map(x => x.receta_id));
+  const ultima = Math.abs(opciones.at(-1).kcal - c.kcal);
+  const devueltas = new Set(opciones.map(o => o.receta_id));
+  for (const r of candidatas(c.momento, DATOS, catalogo).recetas) {
+    if (delDia.has(r.id) || devueltas.has(r.id)) continue;
+    const e = escalar(r, c.kcal, c.prot, catalogo);
+    assert.ok(Math.abs(e.kcal - c.kcal) >= ultima, `${r.id} quedó afuera pero está más cerca`);
+  }
   for (const o of opciones) {
     const p = await post(id, { origen: 'cambio', momento: c.momento, receta_id: o.receta_id });
     assert.equal(p.status, 201, o.receta_id);
@@ -347,10 +355,13 @@ test('cambios: vegano y celíaco solo reciben recetas que cumplen restricciones 
     const id = await persona(nombre, { datos });
     for (const c of (await diaPlan(id)).comidas) {
       const permitidas = new Set(candidatas(c.momento, datos, catalogo).recetas.map(r => r.id));
-      for (const o of (await cambios(id, c.momento)).json.opciones) {
+      const { opciones } = (await cambios(id, c.momento)).json;
+      assert.ok(opciones.length > 0, `${nombre} ${c.momento} sin opciones`);
+      for (const o of opciones) {
         assert.ok(permitidas.has(o.receta_id), `${nombre} ${o.receta_id}`);
         for (const it of catalogo.recetas.get(o.receta_id).componentes) {
           const a = catalogo.alimentos.get(it.alimento);
+          assert.ok(extra.restricciones.every(t => a.tags.includes(t)), `${o.receta_id}/${it.alimento} tags`);
           assert.ok(!(extra.alergias ?? []).some(x => (a.alergenos ?? []).includes(x)), `${o.receta_id}/${it.alimento}`);
         }
       }
@@ -381,4 +392,12 @@ test('cambios: 400 por parámetros inválidos, 404 si la comida no está, 409 si
   const bloq = await persona('OpcBloq');
   assert.equal((await api(bloq, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, embarazo: true } } })).status, 200);
   assert.equal((await cambios(bloq, c.momento)).status, 409);
+});
+
+test('cambios: otra persona no ve el plan ajeno (404)', async () => {
+  const a = await persona('OpcAislaA');
+  const b = await persona('OpcAislaB', { plan: false });
+  const c = (await diaPlan(a)).comidas[0];
+  assert.equal((await cambios(a, c.momento)).status, 200);
+  assert.equal((await cambios(b, c.momento)).status, 404);
 });
