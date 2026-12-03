@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Droplets, X } from 'lucide-react'
 import { lunesDe, sumarDias, useBorrarRegistro, useNutriPerfil, usePlan, useRegistrar, useRegistro } from '../../api/nutricion'
 import type { ComidaPlan, MomentoComida, ObjetivosNutri, PlanNutri, Registro, RegistroDia } from '../../api/tipos'
+import { usePersonaActiva } from '../../app/PersonaContext'
 import { AnilloDia } from '../../components/nutricion/AnilloDia'
 import { BarrasMacros } from '../../components/nutricion/BarrasMacros'
 import { DialogoCambio } from '../../components/nutricion/DialogoCambio'
@@ -10,6 +11,7 @@ import { FotoAlimento } from '../../components/nutricion/FotoAlimento'
 import { CabeceraPagina } from '../../components/ui/CabeceraPagina'
 import { fechaLarga, hoyLocal } from '../../lib/formato'
 import { AvisoFijo, BannerDesactualizado, ChipsComida, Faltan, TextoBloqueo, esBloqueo, faltanDe, sinAviso } from './comun'
+import { guardarModoDetallado, modoDetallado } from './detallado'
 import { MOMENTOS } from './pasos/comun'
 
 export const nombreMomento = (m: ComidaPlan['momento']) => MOMENTOS.find(o => o.valor === m)?.texto ?? m
@@ -200,6 +202,21 @@ function Hoy({ plan, semana, desactualizado, fecha, onFecha }: HoyProps) {
   )
 }
 
+/** Interruptor "Modo detallado" (registrar en gramos) y acceso a Mis alimentos. */
+function Preferencias() {
+  const { persona } = usePersonaActiva()
+  const [detallado, setDetallado] = useState(() => modoDetallado(persona.id))
+  return (
+    <div className="nutri-preferencias">
+      <label className="nutri-fila nutri-fila--chica">
+        <input type="checkbox" checked={detallado} onChange={ev => { setDetallado(ev.target.checked); guardarModoDetallado(persona.id, ev.target.checked) }} />
+        <span>Modo detallado</span>
+      </label>
+      <Link to="/nutricion/mis-alimentos" className="boton boton--secundario">Mis alimentos</Link>
+    </div>
+  )
+}
+
 export function Nutricion() {
   const perfil = useNutriPerfil()
   const [fecha, setFecha] = useState(hoyLocal)
@@ -236,6 +253,7 @@ export function Nutricion() {
     <div className="pagina nutri-pagina">
       <CabeceraPagina titulo="Nutrición" />
       {cuerpo}
+      <Preferencias />
       <AvisoFijo />
     </div>
   )

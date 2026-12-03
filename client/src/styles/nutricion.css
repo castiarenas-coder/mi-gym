@@ -96,3 +96,7 @@
 .nutri-opciones { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .nutri-cambio { display: flex; align-items: center; gap: 10px; }
 .nutri-cambio__texto { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.nutri-preferencias { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nutri-resultado { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: var(--toque); background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nutri-form { display: grid; gap: 12px; }
+.nutri-total { margin: 0; }
