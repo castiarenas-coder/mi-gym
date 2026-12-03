@@ -303,3 +303,82 @@ test('alFinalizar se llama después de cada escritura', async () => {
     assert.equal(avisos, 6);
   } finally { srv.close(); t.cerrar(); }
 });
+
+// ---- GET /cambios ----
+const cambios = (id, momento) => api(id, `/cambios?semana=${LUNES}&fecha=${HOY}&momento=${momento}`);
+
+test('cambios: hasta 3 opciones, sin las recetas del plan del día, con forma completa', async () => {
+  const id = await persona('Opciones1');
+  const dia = await diaPlan(id);
+  const r = await cambios(id, dia.comidas[0].momento);
+  assert.equal(r.status, 200);
+  const { opciones } = r.json;
+  assert.ok(opciones.length >= 1 && opciones.length <= 3);
+  const delDia = new Set(dia.comidas.map(x => x.receta_id));
+  for (const o of opciones) {
+    assert.ok(!delDia.has(o.receta_id));
+    for (const k of ['receta_id', 'nombre', 'foto', 'kcal', 'prot', 'carb', 'grasa', 'items']) assert.ok(k in o, k);
+    assert.ok(Array.isArray(o.items));
+  }
+  assert.equal(new Set(opciones.map(o => o.receta_id)).size, opciones.length);
+});
+
+test('cambios: cada opción es aceptada por POST cambio, el orden es determinístico y por cercanía de kcal', async () => {
+  const id = await persona('Opciones2');
+  const c = (await diaPlan(id)).comidas[1];
+  const a = await cambios(id, c.momento);
+  const b = await cambios(id, c.momento);
+  assert.deepEqual(a.json, b.json);
+  const { opciones } = a.json;
+  for (let i = 1; i < opciones.length; i++) {
+    const d0 = Math.abs(opciones[i - 1].kcal - c.kcal), d1 = Math.abs(opciones[i].kcal - c.kcal);
+    assert.ok(d0 < d1 || (d0 === d1 && opciones[i - 1].receta_id < opciones[i].receta_id));
+  }
+  for (const o of opciones) {
+    const p = await post(id, { origen: 'cambio', momento: c.momento, receta_id: o.receta_id });
+    assert.equal(p.status, 201, o.receta_id);
+    assert.equal(p.json.kcal, o.kcal);
+  }
+});
+
+test('cambios: vegano y celíaco solo reciben recetas que cumplen restricciones y alergias', async () => {
+  for (const [nombre, extra] of [['OpcVegano', { restricciones: ['vegano'], alergias: ['mani'] }], ['OpcCeliaco', { restricciones: ['sin_tacc'] }]]) {
+    const datos = { ...DATOS, ...extra };
+    const id = await persona(nombre, { datos });
+    for (const c of (await diaPlan(id)).comidas) {
+      const permitidas = new Set(candidatas(c.momento, datos, catalogo).recetas.map(r => r.id));
+      for (const o of (await cambios(id, c.momento)).json.opciones) {
+        assert.ok(permitidas.has(o.receta_id), `${nombre} ${o.receta_id}`);
+        for (const it of catalogo.recetas.get(o.receta_id).componentes) {
+          const a = catalogo.alimentos.get(it.alimento);
+          assert.ok(!(extra.alergias ?? []).some(x => (a.alergenos ?? []).includes(x)), `${o.receta_id}/${it.alimento}`);
+        }
+      }
+    }
+  }
+});
+
+test('cambios: sin candidatas devuelve opciones vacías', async () => {
+  const id = await persona('OpcSin');
+  const c = (await diaPlan(id)).comidas[0];
+  const todos = [...new Set([...catalogo.recetas.values()].flatMap(r => r.componentes.map(x => x.alimento)))];
+  assert.equal((await api(id, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, no_me_gusta: todos } } })).status, 200);
+  const r = await cambios(id, c.momento);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json, { opciones: [] });
+});
+
+test('cambios: 400 por parámetros inválidos, 404 si la comida no está, 409 si está bloqueada', async () => {
+  const id = await persona('OpcErr');
+  const c = (await diaPlan(id)).comidas[0];
+  assert.equal((await api(id, `/cambios?semana=2026-12-01&fecha=${HOY}&momento=${c.momento}`)).status, 400);
+  assert.equal((await api(id, `/cambios?semana=${LUNES}&fecha=2026-13-40&momento=${c.momento}`)).status, 400);
+  assert.equal((await api(id, `/cambios?semana=${LUNES}&fecha=${HOY}&momento=brunch`)).status, 400);
+  assert.equal((await api(id, `/cambios?semana=${LUNES}&fecha=${HOY}`)).status, 400);
+  assert.equal((await api(id, `/cambios?semana=2026-11-23&fecha=2026-11-24&momento=${c.momento}`)).status, 404);
+  const sin = await persona('OpcSinPlan', { plan: false });
+  assert.equal((await cambios(sin, 'almuerzo')).status, 404);
+  const bloq = await persona('OpcBloq');
+  assert.equal((await api(bloq, '/perfil', { method: 'PUT', body: { datos: { ...DATOS, embarazo: true } } })).status, 200);
+  assert.equal((await cambios(bloq, c.momento)).status, 409);
+});

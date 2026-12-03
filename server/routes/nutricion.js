@@ -335,6 +335,31 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     res.status(204).end();
   });
 
+  // ---- Cambiar una comida: hasta 3 recetas equivalentes (misma regla que POST /registro origen 'cambio') ----
+  router.get('/cambios', (req, res) => {
+    const { semana, fecha, momento } = req.query;
+    if (!esLunes(semana)) return falla(res, 400, 'La semana debe ser AAAA-MM-DD y caer en lunes');
+    const e = fechaDeRegistro(fecha);
+    if (e) return falla(res, 400, e);
+    if (typeof momento !== 'string' || !ORDEN.includes(momento)) return falla(res, 400, 'El momento no es válido');
+    const { perfil } = perfilYPeso(req.persona);
+    const np = leerNp(req.persona);
+    const bloq = bloqueo(perfil, np);
+    if (bloq) return falla(res, 409, MSG_BLOQUEO, { motivo: bloq.motivo });
+    const fila = leerPlan(req.persona, semana);
+    const dia = fila ? JSON.parse(fila.contenido).dias.find(d => d.fecha === fecha) : null;
+    const comida = dia?.comidas.find(c => c.momento === momento);
+    if (!comida) return falla(res, 404, 'Esa comida no está en tu plan');
+    const delDia = new Set(dia.comidas.map(c => c.receta_id));
+    const meta = Number(comida.kcal) || 0, prot = Number(comida.prot) || 0;
+    const opciones = candidatas(momento, np?.datos, catalogo).recetas
+      .filter(r => !delDia.has(r.id))
+      .map(r => ({ receta_id: r.id, nombre: r.nombre, foto: r.foto ?? null, ...(({ kcal, prot: p, carb, grasa, items }) => ({ kcal, prot: p, carb, grasa, items }))(valoresCambio(r, meta, catalogo, prot)) }))
+      .sort((a, b) => Math.abs(a.kcal - meta) - Math.abs(b.kcal - meta) || (a.receta_id < b.receta_id ? -1 : a.receta_id > b.receta_id ? 1 : 0))
+      .slice(0, 3);
+    res.json({ opciones });
+  });
+
   // ---- Alimentos libres ("Mis alimentos") ----
   const rango = (v, min, max) => numero(v) && v >= min && v <= max;
   const NOMBRE_MACRO = { prot: 'Las proteínas', carb: 'Los carbohidratos', grasa: 'Las grasas' };
