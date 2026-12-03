@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, enviar } from './cliente'
-import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
+import type { AlimentoCatalogo, AlimentoPropio, CreditoFoto, DatosNutri, DatosPropio, ListaCompras, NuevoRegistro, OpcionCambio, PerfilNutri, PlanNutri, RecetaDetalle, Registro, RegistroDia } from './tipos'
 
 const dos = (n: number) => String(n).padStart(2, '0')
 
@@ -154,5 +154,14 @@ export function useBorrarPropio() {
   return useMutation({
     mutationFn: (uid: string) => enviar<void>('DELETE', `/nutricion/propios/${encodeURIComponent(uid)}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['nutricion', 'propios'] }),
+  })
+}
+
+/** Lista de compras de la semana (opcionalmente solo desde `desde`). 404 si todavía no hay plan; 409/400 como /cambios. */
+export function useCompras(semana: string, desde: string) {
+  return useQuery({
+    queryKey: ['nutricion', 'compras', semana, desde],
+    queryFn: () => api<ListaCompras>(`/nutricion/compras?semana=${semana}&desde=${desde}`),
+    retry: false,
   })
 }

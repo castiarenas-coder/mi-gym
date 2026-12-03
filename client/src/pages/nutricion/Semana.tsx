@@ -72,6 +72,7 @@ export function Semana() {
           ))}
         </div>
         <div className="acciones">
+          <Link to="/nutricion/compras" className="boton">Lista de compras</Link>
           <button type="button" className="boton boton--secundario" onClick={() => setConfirmando(true)}>Armar otra versión</button>
         </div>
         {regenerar.isError && <p className="aviso aviso--error" role="alert">{regenerar.error.message}</p>}

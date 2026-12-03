@@ -153,6 +153,7 @@ describe('Nutrición: hoy', () => {
     expect(within(enlace).getByText('1 taza')).toBeInTheDocument()
     expect(within(enlace).getByText(/500 kcal/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver la semana' })).toHaveAttribute('href', '/nutricion/semana')
+    expect(screen.getByRole('link', { name: 'Lista de compras' })).toHaveAttribute('href', '/nutricion/compras')
     expect(screen.getByRole('link', { name: 'Editar mis respuestas' })).toBeInTheDocument()
     expect(screen.getByText(AVISO)).toBeInTheDocument()
   })
@@ -185,6 +186,12 @@ describe('Nutrición: hoy', () => {
 })
 
 describe('Nutrición: semana', () => {
+  it('ofrece el enlace a la lista de compras', async () => {
+    api()
+    verApp('/nutricion/semana')
+    expect(await screen.findByRole('link', { name: 'Lista de compras' })).toHaveAttribute('href', '/nutricion/compras')
+  })
+
   it('muestra los 7 días con totales, aproximados, avisos y complementos', async () => {
     api({ plan: plan({
       dias: [0, 1, 2, 3, 4, 5, 6].map(i => dia(i, i === 2 ? { aproximado: true, avisos: ['Sin opciones para la merienda.'] } : {})),

@@ -462,6 +462,25 @@ export interface OpcionCambio {
   grasa: number
   items: ItemComida[]
 }
+export interface ItemCompra {
+  alimento_id: string
+  nombre: string
+  cantidad_texto: string
+  detalle_texto?: string
+  gramos_plan: number
+}
+export interface GondolaCompra {
+  gondola: string
+  titulo: string
+  items: ItemCompra[]
+}
+export interface ListaCompras {
+  semana: string
+  desde: string
+  dias: number
+  gondolas: GondolaCompra[]
+  despensa: { alimento_id: string; nombre: string }[]
+}
 export interface AlimentoPropio {
   uid: string
   nombre: string
