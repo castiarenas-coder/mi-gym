@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { aFechaLocal, diaLocal, edadDesde, fechaValida, inicioDeSemana, sumarDias } from '../calculos.js';
 import { normalizar } from '../normalizar.js';
 import { ALERGENOS, CARNES, GRUPOS, TAGS, etiquetasReceta } from '../nutricion/catalogo.js';
+import { listaCompras } from '../nutricion/compras.js';
 import { uidPlan, valoresAlimento, valoresPropio, valoresComidaPlan, valoresCambio, reescalar, totales } from '../nutricion/registro.js';
 import { HUECO, ORDEN, bloqueo, candidatas, faltaCuestionario, faltantes, generarPlan, momentosValidos, objetivos, traducirObjetivo } from '../nutricion/motor.js';
 
@@ -351,6 +352,19 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
     if (!x.changes) return falla(res, 404, 'No existe ese registro');
     avisar();
     res.status(204).end();
+  });
+
+  // ---- Lista de compras de la semana (desde un día en adelante) ----
+  router.get('/compras', (req, res) => {
+    const { semana } = req.query;
+    if (!esLunes(semana)) return falla(res, 400, 'La semana debe ser AAAA-MM-DD y caer en lunes');
+    const desde = req.query.desde ?? semana;
+    if (!fechaValida(desde) || desde < semana || desde > sumarDias(semana, 6)) return falla(res, 400, 'La fecha desde tiene que caer dentro de esa semana');
+    const oculto = planNoVisible(req.persona);
+    if (oculto) return falla(res, ...oculto);
+    const fila = leerPlan(req.persona, semana);
+    if (!fila) return falla(res, 404, 'Todavía no armaste el plan de esa semana');
+    res.json({ semana, desde, ...listaCompras(JSON.parse(fila.contenido).dias, catalogo.alimentos, desde) });
   });
 
   // ---- Cambiar una comida: hasta 3 recetas equivalentes (misma regla que POST /registro origen 'cambio') ----
