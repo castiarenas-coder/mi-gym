@@ -53,7 +53,7 @@ export function Historial() {
   let cuerpo
   if (historial.isPending) cuerpo = <p className="aviso">Cargando…</p>
   else if (historial.isError) cuerpo = <p className="aviso aviso--error" role="alert">{historial.error.message}</p>
-  else if (historial.data.semanas.length === 0) cuerpo = <p className="aviso">Todavía no anotaste comidas.</p>
+  else if (historial.data.semanas.every(s => s.dias_anotados === 0)) cuerpo = <p className="aviso">Todavía no anotaste comidas.</p>
   else cuerpo = <ul className="nutri-historial">{historial.data.semanas.map(s => <Semana key={s.semana} s={s} />)}</ul>
 
   return (

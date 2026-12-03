@@ -66,9 +66,24 @@ describe('Nutrición: historial semanal', () => {
   })
 
   it('sin promedio dice "Sin días anotados"', async () => {
-    api([semana('2026-12-01', [0], { promedio: null, dias_anotados: 0 })])
+    api([semana('2026-12-01', [0], { promedio: null, dias_anotados: 0 }), semana('2026-11-24', [1800])])
     verApp('/nutricion/historial')
     expect(await screen.findByText('Sin días anotados')).toBeInTheDocument()
+  })
+
+  it('sin ningún día anotado dice que todavía no anotó comidas y deja la descarga', async () => {
+    api([semana('2026-12-01', [0, 0], { promedio: null, dias_anotados: 0 }), semana('2026-11-24', [0], { promedio: null, dias_anotados: 0 })])
+    verApp('/nutricion/historial')
+    expect(await screen.findByText('Todavía no anotaste comidas.')).toBeInTheDocument()
+    expect(screen.queryByText('Sin días anotados')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Descargar mi registro (CSV)' })).toBeInTheDocument()
+  })
+
+  it('con al menos una semana con días anotados no muestra ese texto', async () => {
+    api()
+    verApp('/nutricion/historial')
+    await screen.findByText('1 al 7 dic')
+    expect(screen.queryByText('Todavía no anotaste comidas.')).toBeNull()
   })
 
   it('al tocar una semana se abre el gráfico de calorías', async () => {
