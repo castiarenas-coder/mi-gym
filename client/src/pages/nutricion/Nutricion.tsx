@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Droplets, X } from 'lucide-react'
 import { lunesDe, sumarDias, useBorrarRegistro, useNutriPerfil, usePlan, useRegistrar, useRegistro } from '../../api/nutricion'
@@ -34,7 +34,7 @@ interface TarjetaProps {
   fecha: string
   registrada?: Registro
   onTildar: (marcar: boolean) => void
-  onCambiar: () => void
+  onCambiar: (boton: HTMLElement) => void
   extras: Registro[]
   onQuitar: (uid: string) => void
   ocupado: boolean
@@ -70,7 +70,7 @@ function TarjetaComida({ c, semana, fecha, registrada, onTildar, onCambiar, extr
           <input type="checkbox" checked={!!registrada} disabled={ocupado} onChange={ev => onTildar(ev.target.checked)} aria-label="Comí esto" />
           <span aria-hidden>Comí esto</span>
         </label>
-        <button type="button" className="boton boton--secundario" onClick={onCambiar}>Cambiar</button>
+        <button type="button" className="boton boton--secundario" onClick={ev => onCambiar(ev.currentTarget)}>Cambiar</button>
         <Link to={`/nutricion/registrar?momento=${c.momento}`} className="boton boton--secundario">+ Extra</Link>
       </div>
     </div>
@@ -97,6 +97,7 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
   const registrar = useRegistrar()
   const borrar = useBorrarRegistro()
   const [cambiando, setCambiando] = useState<MomentoComida | null>(null)
+  const botonCambiar = useRef<HTMLElement | null>(null)
   const ocupado = registrar.isPending || borrar.isPending
   const error = registrar.error ?? borrar.error
 
@@ -113,7 +114,12 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
     else { const r = deComida(c.momento); if (r) borrar.mutate(r.uid) }
   }
   const aguaMas = () => registrar.mutate({ fecha, origen: 'agua', ml: 250 })
-  const aguaDeshacer = () => { const ultima = agua[agua.length - 1]; if (ultima) borrar.mutate(ultima.uid) }
+  // La de mayor `actualizado` (si empatan o falta, la última de la lista).
+  const aguaDeshacer = () => {
+    const ultima = agua.reduce<Registro | undefined>((a, i) => (!a || (i.actualizado ?? '') >= (a.actualizado ?? '') ? i : a), undefined)
+    if (ultima) borrar.mutate(ultima.uid)
+  }
+  const cerrarCambio = () => { setCambiando(null); setTimeout(() => botonCambiar.current?.focus(), 0) }
 
   return (
     <>
@@ -144,7 +150,7 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
           {comidas.map(c => (
             <TarjetaComida
               key={c.momento} c={c} semana={semana} fecha={fecha} registrada={deComida(c.momento)} extras={extrasDe(c.momento)}
-              onTildar={m => tildar(c, m)} onCambiar={() => setCambiando(c.momento)} onQuitar={uid => borrar.mutate(uid)} ocupado={ocupado}
+              onTildar={m => tildar(c, m)} onCambiar={b => { botonCambiar.current = b; setCambiando(c.momento) }} onQuitar={uid => borrar.mutate(uid)} ocupado={ocupado}
             />
           ))}
         </div>
@@ -156,7 +162,7 @@ function DiaRegistro({ fecha, onFecha, registro, comidas, objetivosPlan, encabez
         </section>
       )}
       {pie}
-      {cambiando && <DialogoCambio semana={semana} fecha={fecha} momento={cambiando} nombreMomento={nombreMomento(cambiando)} onCerrar={() => setCambiando(null)} />}
+      {cambiando && <DialogoCambio semana={semana} fecha={fecha} momento={cambiando} nombreMomento={nombreMomento(cambiando)} registrar={registrar} onCerrar={cerrarCambio} />}
     </>
   )
 }
@@ -201,24 +207,29 @@ export function Nutricion() {
   const p = perfil.data
   const listo = !!p && !p.bloqueado && !sinAviso(p) && p.faltan.length === 0
   const plan = usePlan(semana, listo)
+  // Sin plan o bloqueada, la persona igual registra lo que come (sin metas).
+  const registroLibre = <SoloRegistro fecha={fecha} onFecha={setFecha} />
 
   let cuerpo
   if (perfil.isPending) cuerpo = <p className="aviso">Cargando…</p>
   else if (perfil.isError) cuerpo = <p className="aviso aviso--error" role="alert">{perfil.error.message}</p>
-  else if (p!.bloqueado) cuerpo = <><TextoBloqueo /><SoloRegistro fecha={fecha} onFecha={setFecha} /></>
+  else if (p!.bloqueado) cuerpo = <><TextoBloqueo />{registroLibre}</>
   else if (sinAviso(p!)) {
     cuerpo = (
-      <section className="tarjeta bloque">
-        <h2 className="bloque__titulo">Armá tu plan de comidas</h2>
-        <p className="bloque__ayuda">Respondé unas preguntas y armamos una semana de comidas a tu medida, con porciones caseras.</p>
-        <Link to="/nutricion/cuestionario" className="boton">Empezar</Link>
-      </section>
+      <>
+        <section className="tarjeta bloque">
+          <h2 className="bloque__titulo">Armá tu plan de comidas</h2>
+          <p className="bloque__ayuda">Respondé unas preguntas y armamos una semana de comidas a tu medida, con porciones caseras.</p>
+          <Link to="/nutricion/cuestionario" className="boton">Empezar</Link>
+        </section>
+        {registroLibre}
+      </>
     )
-  } else if (p!.faltan.length > 0) cuerpo = <Faltan faltan={p!.faltan} />
+  } else if (p!.faltan.length > 0) cuerpo = <><Faltan faltan={p!.faltan} />{registroLibre}</>
   else if (plan.isPending) cuerpo = <p className="aviso">Armando tu plan…</p>
   else if (plan.isError) {
     const faltan = faltanDe(plan.error)
-    cuerpo = esBloqueo(plan.error) ? <TextoBloqueo /> : faltan ? <Faltan faltan={faltan} /> : <p className="aviso aviso--error" role="alert">{plan.error.message}</p>
+    cuerpo = <>{esBloqueo(plan.error) ? <TextoBloqueo /> : faltan ? <Faltan faltan={faltan} /> : <p className="aviso aviso--error" role="alert">{plan.error.message}</p>}{registroLibre}</>
   } else cuerpo = <Hoy plan={plan.data} semana={semana} desactualizado={p!.desactualizado} fecha={fecha} onFecha={setFecha} />
 
   return (

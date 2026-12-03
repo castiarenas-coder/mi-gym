@@ -205,7 +205,7 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
   const personaUid = persona => db.prepare('SELECT uid FROM personas WHERE id = ?').get(persona).uid;
   const ML_MIN = 50, ML_MAX = 2000;
   const ORIGENES = ['plan', 'cambio', 'alimento', 'propio', 'agua'];
-  const COLS_REG = 'uid, origen, momento, nombre, cantidad, unidad, gramos, kcal, prot, carb, grasa, ml, receta_id, alimento_id, propio_uid, reemplaza, semana, fecha';
+  const COLS_REG = 'uid, origen, momento, nombre, cantidad, unidad, gramos, kcal, prot, carb, grasa, ml, receta_id, alimento_id, propio_uid, reemplaza, semana, fecha, actualizado';
   const COLS_PROPIO = 'uid, nombre, porcion_texto, porcion_g, kcal, prot, carb, grasa';
   const MSG_AGUA = `El agua debe estar entre ${ML_MIN} y ${ML_MAX} ml`;
 

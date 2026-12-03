@@ -439,6 +439,8 @@ export interface Registro {
   alimento_id: string | null
   propio_uid: string | null
   reemplaza: string | null
+  /** Marca de tiempo del servidor: Deshacer agua borra la más reciente. */
+  actualizado: string | null
   version_anterior: boolean
 }
 export interface TotalesRegistro { kcal: number; prot: number; carb: number; grasa: number; ml: number }

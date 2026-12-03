@@ -46,7 +46,7 @@ const json = (estado: number, cuerpo: object) => new Response(JSON.stringify(cue
 
 const reg = (extra: Partial<Registro> = {}): Registro => ({
   uid: 'u1', origen: 'alimento', momento: null, nombre: 'Banana', cantidad: 1, unidad: 'porcion', gramos: 100, kcal: 90, prot: 1, carb: 22, grasa: 0,
-  ml: null, receta_id: null, alimento_id: 'banana', propio_uid: null, reemplaza: null, version_anterior: false, ...extra,
+  ml: null, receta_id: null, alimento_id: 'banana', propio_uid: null, reemplaza: null, version_anterior: false, actualizado: '2026-12-02T10:00:00.000Z', ...extra,
 })
 const regPlan = (momento: ComidaPlan['momento'], extra: Partial<Registro> = {}) =>
   reg({ uid: `pm|1|${hoyLocal()}|${momento}`, origen: 'plan', momento, nombre: `Plato ${momento}`, kcal: 500, prot: 30, carb: 60, grasa: 15, receta_id: `r-${momento}`, alimento_id: null, ...extra })
@@ -369,8 +369,9 @@ describe('Nutrición: registro del día', () => {
   })
 
   it('"+ 250 ml" registra agua y "Deshacer" borra el último registro de agua', async () => {
-    const agua = (uid: string) => reg({ uid, origen: 'agua', nombre: 'Agua', kcal: 0, prot: 0, carb: 0, grasa: 0, ml: 250, alimento_id: null, cantidad: null, unidad: null, gramos: null })
-    const { llamadas } = api({ registro: f => regDia([agua('a1'), agua('a2')], { fecha: f }) })
+    const agua = (uid: string, actualizado: string) => reg({ uid, origen: 'agua', nombre: 'Agua', kcal: 0, prot: 0, carb: 0, grasa: 0, ml: 250, alimento_id: null, cantidad: null, unidad: null, gramos: null, actualizado })
+    // a1 se tocó después que a2 aunque viene primero: Deshacer borra la de mayor `actualizado`.
+    const { llamadas } = api({ registro: f => regDia([agua('a1', '2026-12-02T12:00:00.000Z'), agua('a2', '2026-12-02T09:00:00.000Z')], { fecha: f }) })
     verApp('/nutricion')
     expect(await screen.findByText(/500 de 2700 ml/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '+ 250 ml' }))
@@ -378,7 +379,7 @@ describe('Nutrición: registro del día', () => {
     expect(llamadasA(llamadas, 'POST', '/api/nutricion/registro')[0].body).toEqual({ fecha: hoyLocal(), origen: 'agua', ml: 250 })
     await userEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
     await waitFor(() => expect(llamadasA(llamadas, 'DELETE', '/api/nutricion/registro/')).toHaveLength(1))
-    expect(llamadasA(llamadas, 'DELETE', '/api/nutricion/registro/')[0].ruta).toBe('/api/nutricion/registro/a2')
+    expect(llamadasA(llamadas, 'DELETE', '/api/nutricion/registro/')[0].ruta).toBe('/api/nutricion/registro/a1')
   })
 
   it('"Deshacer" está deshabilitado sin agua registrada', async () => {
@@ -490,5 +491,79 @@ describe('Nutrición: registro del día', () => {
     verApp('/nutricion')
     await screen.findByText(/Pasaste tu meta/)
     expect(document.body.textContent).not.toMatch(/\b(dieta|tratamiento|mal|exceso)\b/i)
+  })
+})
+
+describe('Nutrición: registro sin plan', () => {
+  const sinPlan = (extra: Partial<PerfilNutri>) => api({ perfil: perfil({ objetivos: null, ...extra }), registro: f => regDia([reg({ nombre: 'Mate cocido' })], { fecha: f, objetivos: null }) })
+  const verRegistro = async () => {
+    expect(await screen.findByRole('button', { name: '+ 250 ml' })).toBeInTheDocument()
+    expect(screen.getByText('Otros registros del día')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Proteína/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/ de \d+ kcal/)).not.toBeInTheDocument()
+  }
+
+  it('faltan datos: sigue el registro libre del día', async () => {
+    sinPlan({ faltan: ['altura', 'peso'] })
+    verApp('/nutricion')
+    await verRegistro()
+    expect(screen.getByRole('link', { name: 'Editar mis respuestas' })).toBeInTheDocument()
+  })
+
+  it('sin cuestionario: tarjeta "Empezar" y el registro libre', async () => {
+    sinPlan({ datos: {}, faltan: ['cuestionario'] })
+    verApp('/nutricion')
+    expect(await screen.findByRole('link', { name: 'Empezar' })).toBeInTheDocument()
+    await verRegistro()
+  })
+
+  it('el plan responde 409: bloqueo y registro libre', async () => {
+    api({ plan: json(409, { error: 'bloqueado', motivo: 'condicion' }), registro: f => regDia([reg({ nombre: 'Mate cocido' })], { fecha: f, objetivos: null }) })
+    verApp('/nutricion')
+    expect(await screen.findByText(BLOQUEO)).toBeInTheDocument()
+    await verRegistro()
+  })
+
+  it('el plan responde 400 con faltantes: lista y registro libre', async () => {
+    api({ plan: json(400, { error: 'Faltan datos', faltan: ['peso'] }), registro: f => regDia([reg({ nombre: 'Mate cocido' })], { fecha: f, objetivos: null }) })
+    verApp('/nutricion')
+    expect(await screen.findByText(/El peso/)).toBeInTheDocument()
+    await verRegistro()
+  })
+
+  it('error genérico del plan: mensaje y registro libre', async () => {
+    api({ plan: json(500, { error: 'Falló el armado' }), registro: f => regDia([reg({ nombre: 'Mate cocido' })], { fecha: f, objetivos: null }) })
+    verApp('/nutricion')
+    expect(await screen.findByText('Falló el armado')).toBeInTheDocument()
+    await verRegistro()
+  })
+})
+
+describe('Nutrición: diálogo de cambio', () => {
+  it('mientras se elige una opción la casilla de la página queda deshabilitada y al cerrar vuelve el foco a "Cambiar"', async () => {
+    let soltar!: () => void
+    const espera = new Promise<void>(r => { soltar = r })
+    const base = instalarApi(() => undefined)
+    base.fetch.mockImplementation(async (entrada: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(entrada), 'http://localhost')
+      const metodo = (init?.method ?? 'GET').toUpperCase()
+      const json200 = (o: unknown) => new Response(JSON.stringify(o), { status: 200 })
+      if (url.pathname === '/api/personas') return json200([{ id: 1, nombre: 'Yo', color: '#c6ff3d', avatar: '', creada: '2026-01-01T00:00:00.000Z' }])
+      if (url.pathname === '/api/nutricion/perfil') return json200(perfil())
+      if (url.pathname === '/api/nutricion/planes') return json200(plan())
+      if (url.pathname === '/api/nutricion/cambios') return json200({ opciones: [OPCION] })
+      if (url.pathname === '/api/nutricion/registro' && metodo === 'GET') return json200(regDia([], { fecha: url.searchParams.get('fecha')! }))
+      if (url.pathname === '/api/nutricion/registro' && metodo === 'POST') { await espera; return json200(reg()) }
+      return new Response('{}', { status: 404 })
+    })
+    verApp('/nutricion')
+    const cambiar = (await screen.findAllByRole('button', { name: 'Cambiar' }))[1]
+    await userEvent.click(cambiar)
+    const dlg = await screen.findByRole('dialog')
+    await userEvent.click(await within(dlg).findByRole('button', { name: /Elegir/ }))
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: 'Comí esto' })[0]).toBeDisabled())
+    soltar()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Cambiar' })[1]).toHaveFocus())
   })
 })

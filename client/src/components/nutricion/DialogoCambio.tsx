@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useCambios, useRegistrar } from '../../api/nutricion'
+import { useCambios, type useRegistrar } from '../../api/nutricion'
 import type { MomentoComida } from '../../api/tipos'
 import { FotoAlimento } from './FotoAlimento'
 
@@ -8,13 +8,14 @@ interface Props {
   fecha: string
   momento: MomentoComida
   nombreMomento: string
+  /** La misma mutación que usa la página: así la casilla de la comida queda bloqueada mientras se elige. */
+  registrar: ReturnType<typeof useRegistrar>
   onCerrar: () => void
 }
 
 /** Opciones equivalentes para cambiar una comida del plan; elegir una la registra como comida del día. */
-export function DialogoCambio({ semana, fecha, momento, nombreMomento, onCerrar }: Props) {
+export function DialogoCambio({ semana, fecha, momento, nombreMomento, registrar, onCerrar }: Props) {
   const cambios = useCambios(semana, fecha, momento, true)
-  const registrar = useRegistrar()
   const cerrar = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     cerrar.current?.focus()
