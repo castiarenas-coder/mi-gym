@@ -275,8 +275,9 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
         } else {
           const receta = typeof b.receta_id === 'string' ? catalogo.recetas.get(b.receta_id) : null;
           if (!receta || receta.retirado) return falla(res, 400, 'Esa receta no existe');
+          if (receta.id === comida.receta_id) return falla(res, 400, 'Esa ya es la comida del plan');
           const np = leerNp(req.persona);
-          if (!candidatas(b.momento, np?.datos, catalogo).recetas.some(r => r.id === receta.id)) return falla(res, 400, 'Esa receta no es compatible con tus restricciones');
+          if (!candidatas(b.momento, np?.datos, catalogo).recetas.some(r => r.id === receta.id)) return falla(res, 400, 'Esa receta no está entre las opciones para esta comida');
           const c = valoresCambio(receta, Number(comida.kcal) || 0, catalogo, Number(comida.prot) || 0);
           v = { ...comun, origen: 'cambio', receta_id: receta.id, reemplaza: comida.receta_id ?? null, nombre: c.nombre, kcal: c.kcal, prot: c.prot, carb: c.carb, grasa: c.grasa };
         }
@@ -309,9 +310,16 @@ export function nutricionRouter(db, { catalogo, ahora = () => new Date(), alFina
       if (!numero(b.ml) || b.ml < ML_MIN || b.ml > ML_MAX) return falla(res, 400, MSG_AGUA);
       cambios = { ml: b.ml };
     } else if (r.origen === 'plan' || r.origen === 'cambio') {
-      return falla(res, 400, 'Ese registro no se puede editar');
+      return falla(res, 400, 'Para mover esta comida, destildala y tildala en otro momento');
     } else {
-      try { cambios = reescalar(r, b.cantidad, b.unidad ?? r.unidad); } catch (err) { return falla(res, 400, err.message); }
+      cambios = {};
+      if (b.momento !== undefined) {
+        if (b.momento !== null && !ORDEN.includes(b.momento)) return falla(res, 400, 'El momento no es válido');
+        cambios.momento = b.momento;
+      }
+      if (b.cantidad !== undefined || b.unidad !== undefined || b.momento === undefined) {
+        try { Object.assign(cambios, reescalar(r, b.cantidad, b.unidad ?? r.unidad)); } catch (err) { return falla(res, 400, err.message); }
+      }
     }
     db.prepare(`UPDATE nutricion_registro SET ${Object.keys(cambios).map(c => `${c} = @${c}`).join(', ')} WHERE uid = @uid AND persona_id = @persona_id`)
       .run({ ...cambios, uid: r.uid, persona_id: req.persona });

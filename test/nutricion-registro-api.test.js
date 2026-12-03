@@ -90,7 +90,10 @@ test('cambiar valida la receta: inexistente, retirada o prohibida por restriccio
   assert.ok(prohibida);
   const r = await post(id, { origen: 'cambio', momento: c.momento, receta_id: prohibida.id });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /restricciones/);
+  assert.equal(r.json.error, 'Esa receta no está entre las opciones para esta comida');
+  const igual = await post(id, { origen: 'cambio', momento: c.momento, receta_id: c.receta_id });
+  assert.equal(igual.status, 400);
+  assert.equal(igual.json.error, 'Esa ya es la comida del plan');
 });
 
 test('alimento del catálogo y alimento libre suman en totales', async () => {
@@ -150,7 +153,10 @@ test('rearmar el plan después de tildar: el registro conserva sus kcal y queda 
     assert.equal(it.kcal, t.kcal);
     assert.equal(it.version_anterior, actual.comidas.find(c => c.momento === it.momento).receta_id !== it.receta_id);
   }
-  assert.ok(g.items.some(x => x.version_anterior));
+  const movidas = antes.comidas.filter(c => actual.comidas.find(x => x.momento === c.momento).receta_id !== c.receta_id);
+  assert.ok(movidas.length > 0);
+  for (const c of movidas) assert.equal(g.items.find(x => x.momento === c.momento).version_anterior, true);
+  for (const c of antes.comidas.filter(c => !movidas.includes(c))) assert.equal(g.items.find(x => x.momento === c.momento).version_anterior, false);
 });
 
 test('borrar o editar un alimento libre usado no cambia el registro', async () => {
@@ -232,6 +238,30 @@ test('PATCH cambia la cantidad y reescala; errores y agua', async () => {
   assert.equal((await api(id, `/registro/${w.uid}`, { method: 'PATCH', body: { ml: 500 } })).json.ml, 500);
   assert.equal((await api(id, `/registro/${w.uid}`, { method: 'PATCH', body: { ml: 10 } })).status, 400);
   assert.equal((await api(id, '/registro/no-existe', { method: 'PATCH', body: { cantidad: 1 } })).status, 404);
+});
+
+test('PATCH mueve un extra de momento (y a null) y deja plan/cambio como están', async () => {
+  const id = await persona('Mueve');
+  const a = (await post(id, { origen: 'alimento', alimento_id: 'arroz-blanco', cantidad: 100, unidad: 'g', momento: 'almuerzo' })).json;
+  let r = await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: { momento: 'cena' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.momento, 'cena');
+  assert.equal(r.json.kcal, a.kcal);
+  r = await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: { momento: null, cantidad: 200 } });
+  assert.equal(r.json.momento, null);
+  assert.equal(r.json.kcal, a.kcal * 2);
+  assert.equal((await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: { momento: 'siesta' } })).status, 400);
+  assert.equal((await api(id, `/registro/${a.uid}`, { method: 'PATCH', body: {} })).json.error, 'Cantidad inválida');
+  const c = (await diaPlan(id)).comidas[0];
+  const t = (await post(id, { origen: 'plan', momento: c.momento })).json;
+  const m = await api(id, `/registro/${t.uid}`, { method: 'PATCH', body: { momento: 'cena' } });
+  assert.equal(m.status, 400);
+  assert.equal(m.json.error, 'Para mover esta comida, destildala y tildala en otro momento');
+});
+
+test('objetivos es null con perfil completo pero cuestionario sin terminar (completo: false)', async () => {
+  const id = await persona('NoCompleto', { plan: false, datos: { ...DATOS, completo: false } });
+  assert.equal((await registro(id)).json.objetivos, null);
 });
 
 test('las personas están aisladas: un uid ajeno da 404', async () => {
