@@ -56,9 +56,9 @@ const PERFIL_LLENO = {
   calculos: { imc: 24.4, categoria_imc: 'Peso normal', bmr: 1770, tdee: 2744, kcal_objetivo: 2195, macros: { proteina_g: 158, grasa_g: 61, carbohidratos_g: 254 } },
 }
 
-interface Opciones { resumen?: ResumenProgreso; carreras?: ResumenCarreras; medidas?: object[]; perfil?: typeof PERFIL_VACIO | typeof PERFIL_LLENO }
+interface Opciones { resumen?: ResumenProgreso; carreras?: ResumenCarreras; medidas?: object[]; perfil?: typeof PERFIL_VACIO | typeof PERFIL_LLENO; pesoObjetivo?: number }
 
-function api({ resumen = RESUMEN, carreras = CARRERAS, medidas = [], perfil = PERFIL_VACIO }: Opciones = {}) {
+function api({ resumen = RESUMEN, carreras = CARRERAS, medidas = [], perfil = PERFIL_VACIO, pesoObjetivo }: Opciones = {}) {
   const lista = [...medidas]
   return instalarApi((metodo, url, body) => {
     const p = url.pathname
@@ -69,6 +69,7 @@ function api({ resumen = RESUMEN, carreras = CARRERAS, medidas = [], perfil = PE
     if (p === '/api/medidas' && metodo === 'GET') return lista
     if (p === '/api/medidas' && metodo === 'POST') { const m = { cintura: null, pecho: null, brazo: null, pierna: null, grasa_pct: null, peso_kg: null, ...(body as object) }; lista.push(m); return m }
     if (p.startsWith('/api/medidas/') && metodo === 'DELETE') return { ok: true }
+    if (p === '/api/nutricion/perfil' && metodo === 'GET') return { datos: pesoObjetivo === undefined ? {} : { peso_objetivo: pesoObjetivo }, objetivos: null, bloqueado: null, faltan: [], desactualizado: false }
     if (p === '/api/perfil' && metodo === 'GET') return perfil
     if (p === '/api/perfil' && metodo === 'PUT') return PERFIL_LLENO
     return undefined
@@ -197,6 +198,29 @@ describe('Progreso: Medidas', () => {
     expect(within(tabla).getAllByRole('row')).toHaveLength(3)
     await userEvent.click(screen.getByRole('button', { name: 'Cintura' }))
     expect(await screen.findByRole('img', { name: /Cintura/ })).toBeInTheDocument()
+  })
+
+  describe('peso objetivo', () => {
+    const DOS_PESOS = [
+      { fecha: '2026-11-01', peso_kg: 82, cintura: 92, pecho: null, brazo: null, pierna: null, grasa_pct: null },
+      { fecha: '2026-11-25', peso_kg: 80, cintura: 90, pecho: null, brazo: null, pierna: null, grasa_pct: null },
+    ]
+
+    it('muestra la línea de objetivo solo en el gráfico de peso', async () => {
+      api({ medidas: DOS_PESOS, pesoObjetivo: 75 })
+      verApp('/progreso?tab=medidas')
+      expect(await screen.findByText('Objetivo 75 kg')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Cintura' }))
+      expect(await screen.findByRole('img', { name: /Cintura/ })).toBeInTheDocument()
+      expect(screen.queryByText('Objetivo 75 kg')).not.toBeInTheDocument()
+    })
+
+    it('sin peso objetivo en el perfil no aparece', async () => {
+      api({ medidas: DOS_PESOS })
+      verApp('/progreso?tab=medidas')
+      expect(await screen.findByRole('img', { name: /Peso corporal/ })).toBeInTheDocument()
+      expect(screen.queryByText(/Objetivo/)).not.toBeInTheDocument()
+    })
   })
 
   it('borra una medida con confirmación', async () => {

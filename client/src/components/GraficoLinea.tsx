@@ -9,6 +9,8 @@ interface Props {
   puntos: PuntoLinea[]
   unidad: string
   vacio?: string
+  /** Línea horizontal punteada (p. ej. un objetivo) con su etiqueta. */
+  referencia?: { valor: number; etiqueta: string }
 }
 
 const W = 640
@@ -16,7 +18,7 @@ const H = 280
 const M = { arriba: 16, derecha: 20, abajo: 36, izquierda: 52 }
 
 /** Gráfico de línea en SVG, accesible: cada punto es un botón con su valor. */
-export function GraficoLinea({ titulo, puntos, unidad, vacio }: Props) {
+export function GraficoLinea({ titulo, puntos, unidad, vacio, referencia }: Props) {
   const [activo, setActivo] = useState<number | null>(null)
 
   if (puntos.length < 2) {
@@ -28,7 +30,7 @@ export function GraficoLinea({ titulo, puntos, unidad, vacio }: Props) {
     )
   }
 
-  const e = escala(puntos.map(p => p.valor), 4)
+  const e = escala(referencia ? [...puntos.map(p => p.valor), referencia.valor] : puntos.map(p => p.valor), 4)
   const ancho = W - M.izquierda - M.derecha
   const alto = H - M.arriba - M.abajo
   const tiempos = puntos.map(p => new Date(p.fecha.length === 10 ? `${p.fecha}T12:00:00` : p.fecha).getTime())
@@ -40,7 +42,7 @@ export function GraficoLinea({ titulo, puntos, unidad, vacio }: Props) {
   const area = `${camino} L${x(puntos.length - 1).toFixed(1)} ${M.arriba + alto} L${x(0).toFixed(1)} ${M.arriba + alto} Z`
   const etiquetasX = new Set([0, Math.floor((puntos.length - 1) / 2), puntos.length - 1])
   const ultimo = puntos[puntos.length - 1]
-  const descripcion = `${titulo}: de ${kg(puntos[0].valor)} ${unidad} el ${fechaCorta(puntos[0].fecha)} a ${kg(ultimo.valor)} ${unidad} el ${fechaCorta(ultimo.fecha)}.`
+  const descripcion = `${titulo}: de ${kg(puntos[0].valor)} ${unidad} el ${fechaCorta(puntos[0].fecha)} a ${kg(ultimo.valor)} ${unidad} el ${fechaCorta(ultimo.fecha)}.${referencia ? ` ${referencia.etiqueta}.` : ''}`
 
   return (
     <figure className="grafico" onMouseLeave={() => setActivo(null)}>
@@ -52,6 +54,12 @@ export function GraficoLinea({ titulo, puntos, unidad, vacio }: Props) {
           </g>
         ))}
         <text x={14} y={M.arriba + alto / 2} textAnchor="middle" transform={`rotate(-90 14 ${M.arriba + alto / 2})`} className="grafico__texto">{unidad}</text>
+        {referencia && (
+          <g>
+            <line x1={M.izquierda} x2={W - M.derecha} y1={y(referencia.valor)} y2={y(referencia.valor)} strokeDasharray="6 5" className="grafico__referencia" />
+            <text x={W - M.derecha} y={y(referencia.valor) - 6} textAnchor="end" className="grafico__texto">{referencia.etiqueta}</text>
+          </g>
+        )}
         <path d={area} className="grafico__area" />
         <path d={camino} className="grafico__linea" />
         {[...etiquetasX].map(i => (

@@ -32,6 +32,30 @@ describe('GraficoLinea', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('10 nov')
     expect(screen.getByRole('tooltip')).toHaveTextContent('79 kg')
   })
+
+  describe('con referencia', () => {
+    const ref = { valor: 60, etiqueta: 'Objetivo 60 kg' }
+
+    it('dibuja la línea punteada dentro del área y la nombra', () => {
+      const { container } = render(<GraficoLinea titulo="Peso corporal" puntos={puntos} unidad="kg" referencia={ref} />)
+      expect(screen.getByText('Objetivo 60 kg')).toBeInTheDocument()
+      expect(screen.getByRole('img')).toHaveAccessibleName(/Objetivo 60 kg/)
+      const y1 = Number(container.querySelector('.grafico__referencia')!.getAttribute('y1'))
+      expect(y1).toBeGreaterThanOrEqual(16)
+      expect(y1).toBeLessThanOrEqual(244)
+    })
+
+    it('sin referencia no hay línea', () => {
+      const { container } = render(<GraficoLinea titulo="Peso corporal" puntos={puntos} unidad="kg" />)
+      expect(container.querySelector('.grafico__referencia')).toBeNull()
+    })
+
+    it('con un solo punto sigue el estado vacío', () => {
+      const { container } = render(<GraficoLinea titulo="Peso corporal" puntos={[puntos[0]]} unidad="kg" referencia={ref} />)
+      expect(screen.getByText(/Necesitás al menos 2 registros/)).toBeInTheDocument()
+      expect(container.querySelector('.grafico__referencia')).toBeNull()
+    })
+  })
 })
 
 describe('GraficoBarras', () => {

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Trash2 } from 'lucide-react'
+import { useNutriPerfil } from '../../api/nutricion'
 import { useBorrarMedida, useGuardarMedida, useMedidas } from '../../api/progreso'
 import type { Medida } from '../../api/tipos'
 import { ConfirmarDialogo } from '../../components/ConfirmarDialogo'
@@ -26,6 +27,7 @@ export function TabMedidas() {
   const medidas = useMedidas()
   const guardar = useGuardarMedida()
   const borrar = useBorrarMedida()
+  const pesoObjetivo = useNutriPerfil().data?.datos.peso_objetivo
   const [fecha, setFecha] = useState(hoyLocal)
   const [valores, setValores] = useState<Record<Campo, string>>({ peso_kg: '', cintura: '', pecho: '', brazo: '', pierna: '', grasa_pct: '' })
   const [campo, setCampo] = useState<Campo>('peso_kg')
@@ -50,6 +52,7 @@ export function TabMedidas() {
 
   const info = CAMPOS.find(c => c.campo === campo)!
   const lista = medidas.data ?? []
+  const referencia = campo === 'peso_kg' && typeof pesoObjetivo === 'number' ? { valor: pesoObjetivo, etiqueta: `Objetivo ${kg(pesoObjetivo)} kg` } : undefined
   const puntos = lista.flatMap(m => (m[campo] === null ? [] : [{ fecha: m.fecha, valor: m[campo] as number }]))
 
   return (
@@ -87,7 +90,7 @@ export function TabMedidas() {
           ))}
         </div>
         {medidas.isPending ? <p className="aviso">Cargando…</p> : (
-          <GraficoLinea titulo={info.titulo} puntos={puntos} unidad={info.unidad} vacio={`Cargá al menos 2 mediciones de ${info.etiqueta.toLowerCase()} para ver cómo evoluciona.`} />
+          <GraficoLinea titulo={info.titulo} puntos={puntos} unidad={info.unidad} referencia={referencia} vacio={`Cargá al menos 2 mediciones de ${info.etiqueta.toLowerCase()} para ver cómo evoluciona.`} />
         )}
       </section>
 
