@@ -11,7 +11,9 @@ import { cambiosLocales, fusionarPersona, quitarPersonaFusionada, resolverAlias 
 import { reiniciarBajada, leer } from './sync/motor.js';
 
 // Orden de inserción (padres antes que hijos). Para borrar se recorre al revés.
-export const TABLAS_USUARIO = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'mis_clases_categorias', 'mis_clases', 'medidas', 'perfil', 'favoritos', 'nutricion_perfil', 'nutricion_planes', 'ajustes'];
+export const TABLAS_USUARIO = ['personas', 'rutinas', 'rutina_dias', 'rutina_ejercicios', 'sesiones', 'sesion_ejercicios', 'series_hechas', 'carreras', 'carrera_puntos', 'mis_clases_categorias', 'mis_clases', 'medidas', 'perfil', 'favoritos', 'nutricion_perfil', 'nutricion_planes', 'nutricion_alimentos_propios', 'nutricion_registro', 'ajustes'];
+// Tablas que un respaldo de la 0.7 en adelante trae pero uno anterior no: si faltan, se restauran vacías.
+const TABLAS_OPCIONALES = new Set(['nutricion_alimentos_propios', 'nutricion_registro']);
 
 export class ErrorRespaldo extends Error {
   constructor(mensaje, status = 400) { super(mensaje); this.status = status; }
@@ -36,12 +38,13 @@ function validar(datos, db) {
   if (datos.schema_version > actual) throw new ErrorRespaldo('El archivo viene de una versión más nueva de Rumbo Fit. Actualizá la app antes de importarlo.', 409);
   if (datos.schema_version < actual) throw new ErrorRespaldo('El archivo viene de una versión más vieja de Rumbo Fit y no se puede importar. Restaurá un respaldo de la lista en su lugar.', 409);
   for (const t of [...TABLAS_USUARIO, 'ejercicios']) {
+    if (datos[t] === undefined && TABLAS_OPCIONALES.has(t)) datos[t] = [];
     if (!Array.isArray(datos[t])) throw new ErrorRespaldo(`Al archivo le falta la sección "${t}".`);
     if (datos[t].some(f => !f || typeof f !== 'object' || Array.isArray(f))) throw new ErrorRespaldo(`La sección "${t}" tiene filas inválidas.`);
   }
   if (!datos.personas.length) throw new ErrorRespaldo('El archivo no tiene ninguna persona.');
   const personas = new Set(datos.personas.map(f => f.id));
-  for (const t of ['rutinas', 'sesiones', 'carreras', 'mis_clases_categorias', 'mis_clases', 'medidas', 'perfil', 'favoritos', 'nutricion_perfil', 'nutricion_planes']) {
+  for (const t of ['rutinas', 'sesiones', 'carreras', 'mis_clases_categorias', 'mis_clases', 'medidas', 'perfil', 'favoritos', 'nutricion_perfil', 'nutricion_planes', 'nutricion_alimentos_propios', 'nutricion_registro']) {
     if (datos[t].some(f => f.persona_id === null || f.persona_id === undefined || !personas.has(f.persona_id))) {
       throw new ErrorRespaldo(`El archivo tiene filas de "${t}" sin una persona válida.`);
     }

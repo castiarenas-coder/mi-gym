@@ -6,7 +6,7 @@
 
 import { claveSembrado, esPlantillaSinTocar } from '../plantillas.js';
 
-const TIPOS = ['persona', 'rutina', 'sesion', 'carrera', 'clase_categoria', 'clase', 'medida', 'perfil', 'favorito', 'nutri_perfil', 'nutri_plan'];
+const TIPOS = ['persona', 'rutina', 'sesion', 'carrera', 'clase_categoria', 'clase', 'medida', 'perfil', 'favorito', 'nutri_perfil', 'nutri_plan', 'alimento_propio', 'comida'];
 
 const doc = (tipo, clave, actualizado, datos) => ({ tipo, clave, actualizado, borrado: false, datos });
 const nulo = (v) => (v === undefined ? null : v);
@@ -68,6 +68,19 @@ const leerNutriPerfil = (c) => doc('nutri_perfil', c.persona_uid, c.actualizado,
 const leerNutriPlan = (c) => doc('nutri_plan', `${c.persona_uid}|${c.semana}`, c.actualizado, {
   persona: c.persona_uid, semana: c.semana, semilla: c.semilla, version_catalogo: c.version_catalogo,
   objetivos: desdeJson(c.objetivos, {}), contenido: desdeJson(c.contenido, {}), generado: c.generado,
+});
+
+// Registro de nutrición: alimentos libres y comidas registradas, ambos con uid propio. El de las comidas del plan es fijo
+// (`pm|<uid persona>|<fecha>|<momento>`), no un UUID: dos equipos que tildan la misma comida llegan a un solo documento.
+const COLUMNAS_COMIDA = ['fecha', 'momento', 'origen', 'semana', 'receta_id', 'alimento_id', 'propio_uid', 'nombre', 'cantidad', 'unidad',
+  'gramos', 'kcal', 'prot', 'carb', 'grasa', 'ml', 'reemplaza'];
+const COLUMNAS_ALIMENTO = ['nombre', 'porcion_texto', 'porcion_g', 'kcal', 'prot', 'carb', 'grasa'];
+const ORIGENES_COMIDA = ['plan', 'cambio', 'alimento', 'propio', 'agua'];
+const leerAlimentoPropio = (c) => doc('alimento_propio', c.uid, c.actualizado, {
+  persona: c.persona_uid, ...Object.fromEntries(COLUMNAS_ALIMENTO.map(k => [k, nulo(c[k])])),
+});
+const leerComida = (c) => doc('comida', c.uid, c.actualizado, {
+  persona: c.persona_uid, ...Object.fromEntries(COLUMNAS_COMIDA.map(k => [k, nulo(c[k])])),
 });
 
 /** Documentos modificados o borrados después de `desde` (null = todos). Sin sesiones en curso. */
@@ -135,6 +148,14 @@ export function cambiosLocales(db, desde) {
     'SELECT c.*, p.uid AS persona_uid FROM nutricion_planes c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
     out.push(leerNutriPlan(c));
 
+  for (const c of db.prepare(
+    'SELECT c.*, p.uid AS persona_uid FROM nutricion_alimentos_propios c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
+    out.push(leerAlimentoPropio(c));
+
+  for (const c of db.prepare(
+    'SELECT c.*, p.uid AS persona_uid FROM nutricion_registro c JOIN personas p ON p.id = c.persona_id WHERE c.actualizado > ?').all(d))
+    out.push(leerComida(c));
+
   for (const b of db.prepare('SELECT tipo, clave, fecha, por_alias FROM sync_borrados WHERE fecha > ?').all(d))
     out.push({ tipo: b.tipo, clave: b.clave, actualizado: b.fecha, borrado: true, datos: b.por_alias ? { por_alias: true } : null });
 
@@ -159,7 +180,7 @@ const reviveSobre = (db, uid, fecha) => db.prepare(
    ON CONFLICT (persona) DO UPDATE SET fecha = CASE WHEN viva = 1 THEN MAX(fecha, excluded.fecha) ELSE excluded.fecha END, viva = 1`).run(uid, fecha);
 
 // Documentos que se identifican por su uid (no por la persona ni una clave natural).
-const CON_UID = new Set(['rutina', 'sesion', 'carrera', 'clase_categoria', 'clase']);
+const CON_UID = new Set(['rutina', 'sesion', 'carrera', 'clase_categoria', 'clase', 'alimento_propio', 'comida']);
 
 // Lo de la persona que no es posterior al borrado `T` está muerto ("gana el más nuevo"): se borra con lápida de fecha `T`.
 function matarAnteriores(db, personaLocalId, uid, T) {
@@ -190,6 +211,10 @@ function matarAnteriores(db, personaLocalId, uid, T) {
     muere('nutri_perfil', uid, 'DELETE FROM nutricion_perfil WHERE persona_id = ?', personaLocalId);
   for (const r of db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
     muere('nutri_plan', `${uid}|${r.semana}`, 'DELETE FROM nutricion_planes WHERE persona_id = ? AND semana = ?', personaLocalId, r.semana);
+  for (const r of db.prepare('SELECT id, uid FROM nutricion_alimentos_propios WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
+    muere('alimento_propio', r.uid, 'DELETE FROM nutricion_alimentos_propios WHERE id = ?', r.id);
+  for (const r of db.prepare('SELECT id, uid FROM nutricion_registro WHERE persona_id = ? AND actualizado <= ?').all(personaLocalId, T))
+    muere('comida', r.uid, 'DELETE FROM nutricion_registro WHERE id = ?', r.id);
 }
 // Instante con el reloj de la base (el mismo de los disparadores), siempre posterior a `minimo` y al último envío,
 // para que lo re-estampado cuente como cambio local pendiente de subir.
@@ -254,7 +279,8 @@ const MANEJADORES = {
           UNION ALL SELECT actualizado FROM carreras WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM medidas WHERE persona_id = ?1
           UNION ALL SELECT actualizado FROM mis_clases_categorias WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM mis_clases WHERE persona_id = ?1
           UNION ALL SELECT actualizado FROM perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM favoritos WHERE persona_id = ?1
-          UNION ALL SELECT actualizado FROM nutricion_perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM nutricion_planes WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
+          UNION ALL SELECT actualizado FROM nutricion_perfil WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM nutricion_planes WHERE persona_id = ?1
+          UNION ALL SELECT actualizado FROM nutricion_alimentos_propios WHERE persona_id = ?1 UNION ALL SELECT actualizado FROM nutricion_registro WHERE persona_id = ?1) WHERE actualizado > ?2 LIMIT 1`).get(local.id, d.actualizado);
       if (nueva) {
         db.prepare('UPDATE personas SET actualizado = ? WHERE id = ?').run(ahoraDespues(db, d.actualizado), local.id);
         matarAnteriores(db, local.id, d.clave, d.actualizado);
@@ -272,7 +298,9 @@ const MANEJADORES = {
         ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(local.id).map(() => ['perfil', d.clave]),
         ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(local.id).map(r => ['favorito', `${d.clave}|${r.ejercicio_id}`]),
         ...db.prepare('SELECT 1 FROM nutricion_perfil WHERE persona_id = ?').all(local.id).map(() => ['nutri_perfil', d.clave]),
-        ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(local.id).map(r => ['nutri_plan', `${d.clave}|${r.semana}`])];
+        ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(local.id).map(r => ['nutri_plan', `${d.clave}|${r.semana}`]),
+        ...db.prepare('SELECT uid FROM nutricion_alimentos_propios WHERE persona_id = ?').all(local.id).map(r => ['alimento_propio', r.uid]),
+        ...db.prepare('SELECT uid FROM nutricion_registro WHERE persona_id = ?').all(local.id).map(r => ['comida', r.uid])];
       db.prepare('DELETE FROM personas WHERE id = ?').run(local.id);
       for (const [t, c] of claves) quitarLapida(db, t, c);
       db.prepare('INSERT OR REPLACE INTO sync_muertas (persona, fecha) VALUES (?, ?)').run(d.clave, d.actualizado);
@@ -524,6 +552,53 @@ const MANEJADORES = {
       quitarLapida(db, 'nutri_plan', d.clave);
     },
   },
+
+  alimento_propio: {
+    local: (db, clave) => db.prepare('SELECT id, actualizado FROM nutricion_alimentos_propios WHERE uid = ?').get(clave),
+    escribir(db, d, local) {
+      const x = d.datos;
+      // Error determinístico de datos: el motor lo pone en cuarentena en vez de guardar un alimento sin nombre o sin calorías.
+      if (typeof x.nombre !== 'string' || x.nombre.length < 1 || x.nombre.length > 60) throw new Error('alimento_propio inválido: nombre');
+      if (typeof x.kcal !== 'number' || !Number.isFinite(x.kcal)) throw new Error('alimento_propio inválido: kcal');
+      const pid = personaOReviva(db, x.persona, d);
+      if (typeof pid === 'string') return pid;
+      let id = local?.id;
+      const valores = [pid, ...COLUMNAS_ALIMENTO.map(k => nulo(x[k]))];
+      if (id) db.prepare(`UPDATE nutricion_alimentos_propios SET persona_id = ?, ${COLUMNAS_ALIMENTO.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...valores, id);
+      else id = Number(db.prepare(`INSERT INTO nutricion_alimentos_propios (persona_id, ${COLUMNAS_ALIMENTO.join(', ')}, uid, actualizado) VALUES (${['?', ...COLUMNAS_ALIMENTO, '?', '?'].map(() => '?').join(', ')})`)
+        .run(...valores, d.clave, d.actualizado).lastInsertRowid);
+      db.prepare('UPDATE nutricion_alimentos_propios SET actualizado = ? WHERE id = ?').run(d.actualizado, id);
+      return 'aplicado';
+    },
+    borrar(db, d, local) {
+      db.prepare('DELETE FROM nutricion_alimentos_propios WHERE id = ?').run(local.id);
+      quitarLapida(db, 'alimento_propio', d.clave);
+    },
+  },
+
+  comida: {
+    local: (db, clave) => db.prepare('SELECT id, actualizado FROM nutricion_registro WHERE uid = ?').get(clave),
+    escribir(db, d, local) {
+      const x = d.datos;
+      if (typeof x.fecha !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(x.fecha)) throw new Error('comida inválida: fecha');
+      if (typeof x.kcal !== 'number' || !Number.isFinite(x.kcal)) throw new Error('comida inválida: kcal');
+      if (!ORIGENES_COMIDA.includes(x.origen)) throw new Error('comida inválida: origen');
+      if (typeof x.nombre !== 'string' || !x.nombre) throw new Error('comida inválida: nombre');
+      const pid = personaOReviva(db, x.persona, d);
+      if (typeof pid === 'string') return pid;
+      let id = local?.id;
+      const valores = [pid, ...COLUMNAS_COMIDA.map(k => nulo(x[k]))];
+      if (id) db.prepare(`UPDATE nutricion_registro SET persona_id = ?, ${COLUMNAS_COMIDA.map(k => `${k} = ?`).join(', ')} WHERE id = ?`).run(...valores, id);
+      else id = Number(db.prepare(`INSERT INTO nutricion_registro (persona_id, ${COLUMNAS_COMIDA.join(', ')}, uid, actualizado) VALUES (${['?', ...COLUMNAS_COMIDA, '?', '?'].map(() => '?').join(', ')})`)
+        .run(...valores, d.clave, d.actualizado).lastInsertRowid);
+      db.prepare('UPDATE nutricion_registro SET actualizado = ? WHERE id = ?').run(d.actualizado, id);
+      return 'aplicado';
+    },
+    borrar(db, d, local) {
+      db.prepare('DELETE FROM nutricion_registro WHERE id = ?').run(local.id);
+      quitarLapida(db, 'comida', d.clave);
+    },
+  },
 };
 
 /**
@@ -670,7 +745,9 @@ export function quitarPersonaFusionada(db, id, uid) {
     ...db.prepare('SELECT 1 FROM perfil WHERE persona_id = ?').all(id).map(() => ['perfil', uid]),
     ...db.prepare('SELECT ejercicio_id FROM favoritos WHERE persona_id = ?').all(id).map(r => ['favorito', `${uid}|${r.ejercicio_id}`]),
     ...db.prepare('SELECT 1 FROM nutricion_perfil WHERE persona_id = ?').all(id).map(() => ['nutri_perfil', uid]),
-    ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(id).map(r => ['nutri_plan', `${uid}|${r.semana}`])];
+    ...db.prepare('SELECT semana FROM nutricion_planes WHERE persona_id = ?').all(id).map(r => ['nutri_plan', `${uid}|${r.semana}`]),
+    ...db.prepare('SELECT uid FROM nutricion_alimentos_propios WHERE persona_id = ?').all(id).map(r => ['alimento_propio', r.uid]),
+    ...db.prepare('SELECT uid FROM nutricion_registro WHERE persona_id = ?').all(id).map(r => ['comida', r.uid])];
   db.prepare('DELETE FROM ajustes WHERE clave = ?').run(claveSembrado(id));
   db.prepare('DELETE FROM personas WHERE id = ?').run(id);
   for (const [tipo, clave] of claves) quitarLapida(db, tipo, clave);
@@ -726,11 +803,16 @@ export function fusionarPersona(db, origenId, destinoId, { receptor = false } = 
   db.prepare('UPDATE sesiones SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   const categoriasClases = db.prepare('SELECT id FROM mis_clases_categorias WHERE persona_id = ?').all(origenId).map(r => r.id);
   const clasesPropias = db.prepare('SELECT id FROM mis_clases WHERE persona_id = ?').all(origenId).map(r => r.id);
+  const alimentosPropios = db.prepare('SELECT id FROM nutricion_alimentos_propios WHERE persona_id = ?').all(origenId).map(r => r.id);
+  const comidas = db.prepare('SELECT id FROM nutricion_registro WHERE persona_id = ?').all(origenId).map(r => r.id);
   db.prepare('UPDATE carreras SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   db.prepare('UPDATE mis_clases_categorias SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   db.prepare('UPDATE mis_clases SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
+  db.prepare('UPDATE nutricion_alimentos_propios SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
+  db.prepare('UPDATE nutricion_registro SET persona_id = ? WHERE persona_id = ?').run(destinoId, origenId);
   for (const [tabla, ids] of [['rutinas', rutinas], ['sesiones', sesiones], ['carreras', carreras],
-    ['mis_clases_categorias', categoriasClases], ['mis_clases', clasesPropias]]) {
+    ['mis_clases_categorias', categoriasClases], ['mis_clases', clasesPropias],
+    ['nutricion_alimentos_propios', alimentosPropios], ['nutricion_registro', comidas]]) {
     const fijar = db.prepare(`UPDATE ${tabla} SET actualizado = MAX(actualizado, ?) WHERE id = ?`);
     for (const id of ids) fijar.run(t, id);
     tocado += ids.length;
@@ -875,6 +957,8 @@ function aplicarHijoDeAlias(db, d, destino) {
   else if (d.tipo === 'carrera') db.prepare('UPDATE carreras SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'clase_categoria') db.prepare('UPDATE mis_clases_categorias SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'clase') db.prepare('UPDATE mis_clases SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
+  else if (d.tipo === 'alimento_propio') db.prepare('UPDATE nutricion_alimentos_propios SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
+  else if (d.tipo === 'comida') db.prepare('UPDATE nutricion_registro SET actualizado = MAX(actualizado, ?) WHERE uid = ?').run(t, d.clave);
   else if (d.tipo === 'medida') db.prepare('UPDATE medidas SET actualizado = MAX(actualizado, ?) WHERE persona_id = ? AND fecha = ?').run(tFila, pid, x.fecha);
   else if (d.tipo === 'perfil') db.prepare('UPDATE perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);
   else if (d.tipo === 'nutri_perfil') db.prepare('UPDATE nutricion_perfil SET actualizado = MAX(actualizado, ?) WHERE persona_id = ?').run(tFila, pid);

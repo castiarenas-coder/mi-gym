@@ -431,7 +431,7 @@ test('un error transitorio (base ocupada) aborta la vuelta sin cuarentena ni ava
   });
   await assert.rejects(sincronizar(proxy, remoto, {}), /locked/);
   assert.equal(estado(B, 'cursor'), null);
-  assert.equal(estado(B, 'rechazados'), null);
+  assert.deepEqual(JSON.parse(estado(B, 'rechazados') ?? '{}'), {});
   assert.equal(n(B, 'SELECT COUNT(*) n FROM personas'), 1, 'la página entera se deshizo');
   ocupada = false;
   const r = await sincronizar(B, remoto, {});
@@ -472,7 +472,7 @@ test('un equipo que salteó carreras siendo versión vieja las recibe al migrar 
   const { cursor } = await remoto.bajar(null);
   B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
   migrar(B);
-  assert.equal(versionActual(B), 9);
+  assert.equal(versionActual(B), 10);
   const r = await sincronizar(B, remoto, {});
   assert.equal(r.rechazados, 0);
   assert.equal(n(B, 'SELECT COUNT(*) n FROM carreras'), 1);
@@ -495,10 +495,60 @@ test('un equipo que salteó nutrición siendo versión vieja la recibe al migrar
   const { cursor } = await remoto.bajar(null);
   B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
   migrar(B);
-  assert.equal(versionActual(B), 9);
+  assert.equal(versionActual(B), 10);
   const r = await sincronizar(B, remoto, {});
   assert.equal(r.rechazados, 0);
   assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_perfil'), 1);
   assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_planes'), 1);
   assert.equal(q(B, 'SELECT p.nombre FROM nutricion_planes c JOIN personas p ON p.id = c.persona_id')[0].nombre, 'Ana');
+});
+
+
+test('un equipo que salteó el registro de nutrición siendo versión vieja lo recibe al migrar a 10', async () => {
+  const [A, remoto] = [nuevaBase(), crearRemotoEnMemoria()];
+  const pid = agregarAna(A);
+  A.prepare(`INSERT INTO nutricion_alimentos_propios (persona_id, nombre, kcal) VALUES (?, 'Mate', 120)`).run(pid);
+  A.prepare(`INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, nombre, kcal)
+    VALUES ('pm|x|2026-12-03|almuerzo', ?, '2026-12-03', 'almuerzo', 'plan', 'Pollo', 500)`).run(pid);
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(remoto.documentos().map(d => d.tipo).filter(t => t === 'comida' || t === 'alimento_propio').sort(), ['alimento_propio', 'comida']);
+  // B es una 0.6 (base v9) que ya bajó todo e ignoró los tipos desconocidos: su cursor quedó al final del remoto.
+  const B = new DatabaseSync(':memory:');
+  B.exec('PRAGMA foreign_keys = ON');
+  migrar(B, MIGRACIONES.filter(m => m.version <= 9));
+  assert.equal(versionActual(B), 9);
+  const { cursor } = await remoto.bajar(null);
+  B.prepare("INSERT INTO sync_estado (clave, valor) VALUES ('cursor', ?)").run(cursor);
+  migrar(B);
+  assert.equal(versionActual(B), 10);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.deepEqual(JSON.parse(estado(B, 'rechazados') ?? '{}'), {});
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_alimentos_propios'), 1);
+  assert.equal(n(B, 'SELECT COUNT(*) n FROM nutricion_registro'), 1);
+  assert.equal(q(B, 'SELECT p.nombre FROM nutricion_registro c JOIN personas p ON p.id = c.persona_id')[0].nombre, 'Ana');
+});
+
+test('la misma comida del plan tildada sin conexión en dos equipos queda en una sola fila: gana la más nueva', async () => {
+  const [A, B, remoto] = [nuevaBase(), nuevaBase(), crearRemotoEnMemoria()];
+  const pidA = agregarAna(A);
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  const uid = q(A, "SELECT uid FROM personas WHERE nombre = 'Ana'")[0].uid;
+  const pidB = q(B, 'SELECT id FROM personas WHERE uid = ?', uid)[0].id;
+  const clave = `pm|${uid}|2026-12-03|almuerzo`;
+  const ins = (db, pid, kcal) => db.prepare(`INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, nombre, kcal)
+    VALUES (?, ?, '2026-12-03', 'almuerzo', 'plan', 'Pollo', ?)`).run(clave, pid, kcal);
+  ins(A, pidA, 500);
+  esperar(10);
+  ins(B, pidB, 650); // más nuevo
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  for (const db of [A, B]) {
+    assert.equal(n(db, 'SELECT COUNT(*) n FROM nutricion_registro'), 1);
+    assert.equal(q(db, 'SELECT kcal FROM nutricion_registro')[0].kcal, 650);
+  }
+  assert.equal(remoto.documentos().filter(d => d.tipo === 'comida').length, 1);
 });

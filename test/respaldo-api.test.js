@@ -66,7 +66,7 @@ test('exportar devuelve todo como descarga JSON con versión y fecha', async () 
   const r = await pedir('/api/respaldo/exportar');
   assert.equal(r.status, 200);
   const datos = r.json;
-  assert.equal(datos.schema_version, 9);
+  assert.equal(datos.schema_version, 10);
   assert.equal(datos.fecha, '2026-11-25T10:00:00.000Z');
   for (const t of tablas) assert.ok(Array.isArray(datos[t]), t);
   assert.equal(datos.rutinas.length, 1 + 2, 'la rutina propia más las 2 de ejemplo de la persona nueva');
@@ -240,4 +240,29 @@ test('el respaldo incluye y restaura mis_clases y mis_clases_categorias', (t) =>
   const malo = { ...minimo, mis_clases: [{ ...archivo.mis_clases[0], persona_id: 999 }] };
   assert.throws(() => importarDatos(otra, malo), /mis_clases/);
   s.db.exec("DELETE FROM mis_clases; DELETE FROM mis_clases_categorias");
+});
+
+
+test('el respaldo incluye y restaura el registro de nutrición y los alimentos propios', async () => {
+  s.db.prepare("INSERT INTO nutricion_alimentos_propios (persona_id, nombre, kcal) VALUES (1, 'Mate', 120)").run();
+  s.db.prepare(`INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, nombre, kcal)
+    VALUES ('pm|u|2026-11-25|almuerzo', 1, '2026-11-25', 'almuerzo', 'plan', 'Pollo', 500)`).run();
+  const archivo = (await pedir('/api/respaldo/exportar')).json;
+  assert.equal(archivo.nutricion_alimentos_propios.length, 1);
+  assert.equal(archivo.nutricion_registro.length, 1);
+  s.db.exec('DELETE FROM nutricion_registro; DELETE FROM nutricion_alimentos_propios');
+  const r = await pedir('/api/respaldo/importar', { method: 'POST', body: archivo });
+  assert.equal(r.status, 200);
+  assert.equal(s.db.prepare('SELECT nombre FROM nutricion_alimentos_propios').get().nombre, 'Mate');
+  assert.equal(s.db.prepare('SELECT uid, kcal FROM nutricion_registro').get().uid, 'pm|u|2026-11-25|almuerzo');
+});
+
+test('un respaldo sin las tablas de registro se restaura con ellas vacías', async () => {
+  const archivo = (await pedir('/api/respaldo/exportar')).json;
+  delete archivo.nutricion_alimentos_propios;
+  delete archivo.nutricion_registro;
+  const r = await pedir('/api/respaldo/importar', { method: 'POST', body: archivo });
+  assert.equal(r.status, 200);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_alimentos_propios').get().n, 0);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM nutricion_registro').get().n, 0);
 });

@@ -48,6 +48,8 @@ const COLUMNAS = {
   mis_clases: 'persona_id, categoria_ref, titulo, youtube_id, minutos, orden',
   nutricion_perfil: 'persona_id, datos',
   nutricion_planes: 'persona_id, semana, semilla, version_catalogo, objetivos, contenido, generado',
+  nutricion_alimentos_propios: 'persona_id, nombre, porcion_texto, porcion_g, kcal, prot, carb, grasa',
+  nutricion_registro: 'persona_id, fecha, momento, origen, semana, receta_id, alimento_id, propio_uid, nombre, cantidad, unidad, gramos, kcal, prot, carb, grasa, ml, reemplaza',
 };
 const TRIGGERS_DOCUMENTO = [['personas', 'persona'], ['rutinas', 'rutina'], ['sesiones', 'sesion']];
 const TRIGGERS_NATURALES = [
@@ -599,6 +601,81 @@ export const MIGRACIONES = [
       END;
 
       -- Una versión anterior ignoró los 'nutri_perfil' y 'nutri_plan' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
+      DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
+    `,
+  },
+  {
+    // Nutrición 0.7: registro de lo comido (tipo `comida`) y alimentos libres de cada persona (tipo `alimento_propio`). Los dos tienen
+    // uid; el de las comidas del plan es fijo (`pm|<uid persona>|<fecha>|<momento>`) para que dos equipos lleguen a una sola fila.
+    version: 10,
+    sql: `
+      CREATE TABLE nutricion_alimentos_propios (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        nombre TEXT NOT NULL,
+        porcion_texto TEXT,
+        porcion_g REAL,
+        kcal REAL NOT NULL,
+        prot REAL,
+        carb REAL,
+        grasa REAL,
+        actualizado TEXT
+      );
+      CREATE UNIQUE INDEX idx_nutricion_alimentos_propios_uid ON nutricion_alimentos_propios(uid);
+      CREATE INDEX idx_nutricion_alimentos_propios_persona ON nutricion_alimentos_propios(persona_id);
+      CREATE TABLE nutricion_registro (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT,
+        persona_id INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        fecha TEXT NOT NULL,
+        momento TEXT,
+        origen TEXT NOT NULL,
+        semana TEXT,
+        receta_id TEXT,
+        alimento_id TEXT,
+        propio_uid TEXT,
+        nombre TEXT NOT NULL,
+        cantidad REAL,
+        unidad TEXT,
+        gramos REAL,
+        kcal REAL NOT NULL,
+        prot REAL,
+        carb REAL,
+        grasa REAL,
+        ml REAL,
+        reemplaza TEXT,
+        actualizado TEXT
+      );
+      CREATE UNIQUE INDEX idx_nutricion_registro_uid ON nutricion_registro(uid);
+      CREATE INDEX idx_nutricion_registro_persona ON nutricion_registro(persona_id, fecha);
+      ${sqlTriggersDocumento('nutricion_alimentos_propios', 'alimento_propio')}
+      ${sqlTriggersDocumento('nutricion_registro', 'comida')}
+
+      -- Igual que el de la migración 9, con los alimentos propios y el registro de la persona.
+      DROP TRIGGER personas_baja;
+      CREATE TRIGGER personas_baja BEFORE DELETE ON personas BEGIN
+        INSERT OR REPLACE INTO sync_borrados (tipo, clave, fecha)
+          SELECT k.tipo, k.clave, ${AHORA} FROM (
+            SELECT 'persona' AS tipo, OLD.uid AS clave
+            UNION ALL SELECT 'rutina', uid FROM rutinas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'sesion', uid FROM sesiones WHERE persona_id = OLD.id
+            UNION ALL SELECT 'carrera', uid FROM carreras WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase_categoria', uid FROM mis_clases_categorias WHERE persona_id = OLD.id
+            UNION ALL SELECT 'clase', uid FROM mis_clases WHERE persona_id = OLD.id
+            UNION ALL SELECT 'medida', OLD.uid || '|' || fecha FROM medidas WHERE persona_id = OLD.id
+            UNION ALL SELECT 'perfil', OLD.uid FROM perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'favorito', OLD.uid || '|' || ejercicio_id FROM favoritos WHERE persona_id = OLD.id
+            UNION ALL SELECT 'nutri_perfil', OLD.uid FROM nutricion_perfil WHERE persona_id = OLD.id
+            UNION ALL SELECT 'nutri_plan', OLD.uid || '|' || semana FROM nutricion_planes WHERE persona_id = OLD.id
+            UNION ALL SELECT 'alimento_propio', uid FROM nutricion_alimentos_propios WHERE persona_id = OLD.id
+            UNION ALL SELECT 'comida', uid FROM nutricion_registro WHERE persona_id = OLD.id
+          ) k;
+        INSERT OR REPLACE INTO sync_muertas (persona, fecha)
+          SELECT clave, fecha FROM sync_borrados WHERE tipo = 'persona' AND clave = OLD.uid;
+      END;
+
+      -- Una versión anterior ignoró los 'comida' y 'alimento_propio' que hubiera en la nube y su cursor los pasó de largo: se vuelve a bajar todo.
       DELETE FROM sync_estado WHERE clave IN ('cursor', 'eco', 'pendientes', 'rechazados');
     `,
   },

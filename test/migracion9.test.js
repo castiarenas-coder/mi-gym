@@ -30,12 +30,12 @@ const plan = (db, p = 1, semana = '2026-12-07') => db.prepare(`INSERT INTO nutri
 test('la migración 9 conserva todas las filas y crea las tablas de nutrición', () => {
   const db = baseV8();
   const antes = conteos(db);
-  assert.equal(migrar(db), 9);
-  assert.equal(versionActual(db), 9);
+  assert.equal(migrar(db), 10);
+  assert.equal(versionActual(db), 10);
   assert.deepEqual(conteos(db), antes);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM nutricion_perfil').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM nutricion_planes').get().n, 0);
-  assert.equal(migrar(db), 9);
+  assert.equal(migrar(db), 10);
 });
 
 test('la migración 9 reinicia la bajada y conserva ultimo_envio', () => {
@@ -43,7 +43,7 @@ test('la migración 9 reinicia la bajada y conserva ultimo_envio', () => {
   db.exec('PRAGMA foreign_keys = ON');
   migrar(db, MIGRACIONES.filter(m => m.version <= 8));
   for (const k of ['cursor', 'eco', 'pendientes', 'rechazados', 'ultimo_envio']) db.prepare('INSERT INTO sync_estado (clave, valor) VALUES (?, ?)').run(k, 'x');
-  assert.equal(migrar(db), 9);
+  assert.equal(migrar(db), 10);
   assert.deepEqual(db.prepare('SELECT clave FROM sync_estado').all().map(r => r.clave), ['ultimo_envio']);
 });
 

@@ -1028,3 +1028,153 @@ test('un nutri_plan con semana inválida o distinta de la clave se rechaza', () 
   assert.throws(() => aplicarDocumento(b, { ...d, clave: `${ana}|2030-01-07` }), /semana/);
   assert.equal(nutriPlanes(b).length, 0);
 });
+
+
+// ---------- nutrición: registro de comidas y alimentos propios ----------
+
+function conRegistro() {
+  const db = conDatos();
+  db.exec(`
+    INSERT INTO nutricion_alimentos_propios (persona_id, nombre, porcion_texto, porcion_g, kcal, prot, carb, grasa)
+      VALUES (${ANA}, 'Mate cocido', '1 taza', 200, 120, 2, 20, 3);
+    INSERT INTO nutricion_registro (uid, persona_id, fecha, momento, origen, semana, receta_id, nombre, cantidad, unidad, gramos, kcal, prot, carb, grasa)
+      VALUES ('pm|ANA|2026-12-03|almuerzo', ${ANA}, '2026-12-03', 'almuerzo', 'plan', '2026-11-30', 'r1', 'Pollo con arroz', 1, 'porcion', 350, 520, 40, 50, 12);
+    INSERT INTO nutricion_registro (persona_id, fecha, origen, nombre, kcal, ml) VALUES (${ANA}, '2026-12-03', 'agua', 'Agua', 0, 250);
+  `);
+  return db;
+}
+const alimentos = (db) => filas(db, 'SELECT a.uid, a.nombre, a.porcion_texto, a.porcion_g, a.kcal, a.prot, a.carb, a.grasa, a.actualizado, p.uid p FROM nutricion_alimentos_propios a JOIN personas p ON p.id = a.persona_id ORDER BY a.uid');
+const registros = (db) => filas(db, 'SELECT r.uid, r.fecha, r.momento, r.origen, r.semana, r.receta_id, r.alimento_id, r.propio_uid, r.nombre, r.cantidad, r.unidad, r.gramos, r.kcal, r.prot, r.carb, r.grasa, r.ml, r.reemplaza, r.actualizado, p.uid p FROM nutricion_registro r JOIN personas p ON p.id = r.persona_id ORDER BY r.uid');
+const copiarRegistro = (origen, destino) => {
+  const orden = ['alimento_propio', 'comida'];
+  return cambiosLocales(origen, null).filter(d => orden.includes(d.tipo)).sort((x, y) => orden.indexOf(x.tipo) - orden.indexOf(y.tipo))
+    .map(d => aplicarDocumento(destino, d));
+};
+
+test('alimentos propios y comidas salen en cambiosLocales con sus datos', () => {
+  const db = conRegistro();
+  const ana = uidPersona(db, 'Ana');
+  const [al] = docs(db, 'alimento_propio');
+  assert.deepEqual(al.datos, { persona: ana, nombre: 'Mate cocido', porcion_texto: '1 taza', porcion_g: 200, kcal: 120, prot: 2, carb: 20, grasa: 3 });
+  const cs = docs(db, 'comida');
+  assert.equal(cs.length, 2);
+  const pm = cs.find(d => d.clave === 'pm|ANA|2026-12-03|almuerzo');
+  assert.equal(pm.datos.persona, ana);
+  assert.equal(pm.datos.origen, 'plan');
+  assert.equal(pm.datos.kcal, 520);
+  assert.equal(pm.datos.receta_id, 'r1');
+  assert.ok(!('id' in pm.datos) && !('persona_id' in pm.datos) && !('actualizado' in pm.datos) && !('uid' in pm.datos));
+  assert.equal(cs.find(d => d.datos.origen === 'agua').datos.ml, 250);
+});
+
+test('aplicar alimento_propio y comida crea, actualiza y borra', () => {
+  const a = conRegistro();
+  const b = base();
+  copiar(a, b);
+  assert.deepEqual(copiarRegistro(a, b), ['aplicado', 'aplicado', 'aplicado']);
+  assert.deepEqual(alimentos(b), alimentos(a));
+  assert.deepEqual(registros(b), registros(a));
+  esperar();
+  a.exec("UPDATE nutricion_registro SET kcal = 600 WHERE origen = 'plan'; UPDATE nutricion_alimentos_propios SET kcal = 130");
+  assert.deepEqual(copiarRegistro(a, b).filter(r => r !== 'ignorado'), ['aplicado', 'aplicado']);
+  assert.deepEqual(registros(b), registros(a));
+  assert.deepEqual(alimentos(b), alimentos(a));
+  const corte = corteDb(a);
+  esperar(10);
+  a.exec("DELETE FROM nutricion_registro WHERE origen = 'agua'; DELETE FROM nutricion_alimentos_propios");
+  const lapidas = cambiosLocales(a, corte).filter(d => d.borrado);
+  assert.deepEqual(lapidas.map(d => d.tipo).sort(), ['alimento_propio', 'comida']);
+  const corteB = corteDb(b);
+  esperar(10);
+  for (const l of lapidas) assert.equal(aplicarDocumento(b, l), 'aplicado');
+  assert.deepEqual(registros(b), registros(a));
+  assert.equal(alimentos(b).length, 0);
+  assert.equal(filas(b, "SELECT 1 FROM sync_borrados WHERE tipo IN ('alimento_propio', 'comida')").length, 0);
+  assert.deepEqual(cambiosLocales(b, corteB), []);
+});
+
+test('registro de una persona que aún no llegó queda en espera', () => {
+  const a = conRegistro();
+  const b = base();
+  for (const tipo of ['alimento_propio', 'comida']) for (const d of docs(a, tipo)) assert.equal(aplicarDocumento(b, d), 'en_espera');
+  assert.equal(registros(b).length, 0);
+  assert.equal(alimentos(b).length, 0);
+});
+
+test('ida y vuelta de registro con crearRemotoEnMemoria entre dos bases', async () => {
+  const [A, B, remoto] = [conRegistro(), base(), crearRemotoEnMemoria()];
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(remoto.documentos().map(d => d.tipo).filter(t => t === 'comida' || t === 'alimento_propio').sort(), ['alimento_propio', 'comida', 'comida']);
+  const r = await sincronizar(B, remoto, {});
+  assert.equal(r.rechazados, 0);
+  assert.equal(r.enEspera, 0);
+  assert.deepEqual(registros(B), registros(A));
+  assert.deepEqual(alimentos(B), alimentos(A));
+  esperar(10);
+  B.exec("UPDATE nutricion_registro SET kcal = 700 WHERE origen = 'plan'; DELETE FROM nutricion_registro WHERE origen = 'agua'");
+  await sincronizar(B, remoto, {});
+  await sincronizar(A, remoto, {});
+  assert.deepEqual(registros(A), registros(B));
+  assert.equal(registros(A).length, 1);
+  for (const db of [A, B]) assert.deepEqual(await sincronizar(db, remoto, {}), { subidos: 0, bajados: 0, enEspera: 0, rechazados: 0 });
+});
+
+test('borrar la persona en A borra su registro y alimentos en B', async () => {
+  const [A, B, remoto] = [conRegistro(), base(), crearRemotoEnMemoria()];
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  esperar(10);
+  A.exec("DELETE FROM personas WHERE nombre = 'Ana'");
+  await sincronizar(A, remoto, {});
+  await sincronizar(B, remoto, {});
+  assert.equal(registros(B).length, 0);
+  assert.equal(alimentos(B).length, 0);
+  assert.equal(filas(B, "SELECT 1 FROM sync_borrados WHERE tipo IN ('comida', 'alimento_propio')").length, 0);
+});
+
+test('unificar personas pasa el registro y los alimentos propios a la conservada', () => {
+  const db = conRegistro();
+  db.exec("INSERT INTO personas (nombre, color, creada) VALUES ('Beto', '#000', 'x')");
+  const beto = db.prepare("SELECT id FROM personas WHERE nombre = 'Beto'").get().id;
+  const ana = db.prepare("SELECT id FROM personas WHERE nombre = 'Ana'").get().id;
+  db.prepare("INSERT INTO nutricion_registro (persona_id, fecha, origen, nombre, kcal) VALUES (?, '2026-12-02', 'propio', 'Mate', 50)").run(beto);
+  assert.ok(fusionarPersona(db, ana, beto) >= 3);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_registro WHERE persona_id = ?', beto).length, 3);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_alimentos_propios WHERE persona_id = ?', beto).length, 1);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_registro WHERE persona_id = ?', ana).length, 0);
+  assert.equal(filas(db, 'SELECT 1 FROM nutricion_alimentos_propios WHERE persona_id = ?', ana).length, 0);
+});
+
+test('comida y alimento_propio de una persona unificada se aplican bajo la conservada', () => {
+  const a = conRegistro();
+  const ana = uidPersona(a, 'Ana');
+  const b = base();
+  b.prepare("INSERT INTO personas (uid, nombre, color, creada) VALUES (?, 'Ana', '#fff', 'x')").run(CONSERVADA);
+  registrarAlias(b, ana, CONSERVADA, '2026-06-01T00:00:00.000Z', { nombre: 'Ana', color: '#fff', avatar: '', creada: 'x' });
+  const comidaDoc = { ...docs(a, 'comida').find(d => d.datos.origen === 'plan'), actualizado: '2026-07-01T00:00:00.000Z' };
+  const alimentoDoc = { ...docs(a, 'alimento_propio')[0], actualizado: '2026-07-01T00:00:00.000Z' };
+  assert.equal(aplicarDocumento(b, comidaDoc), 'degradado');
+  assert.equal(aplicarDocumento(b, alimentoDoc), 'degradado');
+  assert.deepEqual(registros(b).map(f => f.p), [CONSERVADA]);
+  assert.deepEqual(alimentos(b).map(f => f.p), [CONSERVADA]);
+  assert.ok(registros(b)[0].actualizado > comidaDoc.actualizado, 'se re-estampa');
+  assert.ok(alimentos(b)[0].actualizado > alimentoDoc.actualizado, 'se re-estampa');
+  assert.equal(docs(b, 'comida')[0].datos.persona, CONSERVADA);
+});
+
+test('una comida con fecha, kcal u origen inválidos o un alimento propio inválido se rechaza', () => {
+  const a = conRegistro();
+  const b = base();
+  copiar(a, b);
+  const c = docs(a, 'comida').find(d => d.datos.origen === 'plan');
+  for (const datos of [{ ...c.datos, fecha: undefined }, { ...c.datos, fecha: '3/12/2026' }, { ...c.datos, fecha: '2026-12-03T10:00' },
+    { ...c.datos, kcal: undefined }, { ...c.datos, kcal: 'mucho' }, { ...c.datos, kcal: null }, { ...c.datos, kcal: Infinity },
+    { ...c.datos, origen: 'extra' }, { ...c.datos, origen: undefined }])
+    assert.throws(() => aplicarDocumento(b, { ...c, datos }), /comida/);
+  const al = docs(a, 'alimento_propio')[0];
+  for (const datos of [{ ...al.datos, nombre: '' }, { ...al.datos, nombre: 'x'.repeat(61) }, { ...al.datos, nombre: undefined },
+    { ...al.datos, kcal: 'x' }, { ...al.datos, kcal: undefined }])
+    assert.throws(() => aplicarDocumento(b, { ...al, datos }), /alimento/);
+  assert.equal(registros(b).length, 0);
+  assert.equal(alimentos(b).length, 0);
+});
